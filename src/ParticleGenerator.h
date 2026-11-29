@@ -31,20 +31,25 @@ class ParticleCuboid final : public ParticleGenerator {
     double mass_;
     Vec3 initial_velocity_;
     double brownian_velocity_;
-
-    std::size_t dimensionality_;  // either two or three
+    std::size_t brownian_v_dimensionality_{3};  // either two or three
 
    public:
     ParticleCuboid(const Vec3 &min, const std::array<std::size_t, 3> &dimensions,
                    const double spacing, const double mass, const Vec3 &initial_velocity,
-                   const double brownian_velocity, const std::size_t dimensionality)
+                   const double brownian_velocity)
         : min_(min),
           dimensions_(dimensions),
           spacing_(spacing),
           mass_(mass),
           initial_velocity_(initial_velocity),
-          brownian_velocity_(brownian_velocity),
-          dimensionality_(dimensionality) {}
+          brownian_velocity_(brownian_velocity) {}
+
+    ParticleCuboid(const Vec3 &min, const std::array<std::size_t, 3> &dimensions,
+                   const double spacing, const double mass, const Vec3 &initial_velocity,
+                   const double brownian_velocity, const std::size_t dimensionality)
+        : ParticleCuboid{min, dimensions, spacing, mass, initial_velocity, brownian_velocity} {
+        brownian_v_dimensionality_ = dimensionality;
+    }
 
     void ForEach(const std::function<void(const ParticleData &)> &call_back) const override {
         for (std::size_t i = 0; i < dimensions_[0]; ++i) {
@@ -54,8 +59,8 @@ class ParticleCuboid final : public ParticleGenerator {
                                         min_[1] + static_cast<double>(j) * spacing_,
                                         min_[2] + static_cast<double>(k) * spacing_};
 
-                    auto random_velocity =
-                        maxwellBoltzmannDistributedVelocity(brownian_velocity_, dimensionality_);
+                    auto random_velocity = maxwellBoltzmannDistributedVelocity(
+                        brownian_velocity_, brownian_v_dimensionality_);
 
                     const Vec3 velocity = initial_velocity_ + random_velocity;
 
@@ -82,21 +87,26 @@ class ParticleDisc final : public ParticleGenerator {
     double mass_;
     Vec3 initial_velocity_;
     double brownian_velocity_;
-
-    std::size_t dimensionality_;  // either two or three
+    std::size_t brownian_v_dimensionality_{3};  // either two or three
 
    public:
     ParticleDisc(const Vec3 &center, const std::size_t radius, const std::size_t height,
                  const double spacing, const double mass, const Vec3 &initial_velocity,
-                 const double brownian_velocity, const std::size_t dimensionality)
+                 const double brownian_velocity)
         : center_(center),
           radius_(radius),
           height_(height),
           spacing_(spacing),
           mass_(mass),
           initial_velocity_(initial_velocity),
-          brownian_velocity_(brownian_velocity),
-          dimensionality_(dimensionality) {}
+          brownian_velocity_(brownian_velocity) {}
+
+    ParticleDisc(const Vec3 &center, const std::size_t radius, const std::size_t height,
+                 const double spacing, const double mass, const Vec3 &initial_velocity,
+                 const double brownian_velocity, const std::size_t dimensionality)
+        : ParticleDisc{center, radius, height, spacing, mass, initial_velocity, brownian_velocity} {
+        brownian_v_dimensionality_ = dimensionality;
+    }
 
     void ForEach(const std::function<void(const ParticleData &)> &call_back) const override {
         // calculate and save the radius squared distance
@@ -115,7 +125,7 @@ class ParticleDisc final : public ParticleGenerator {
                                             center_[2] + static_cast<double>(k) * spacing_};
 
                         auto random_velocity = maxwellBoltzmannDistributedVelocity(
-                            brownian_velocity_, dimensionality_);
+                            brownian_velocity_, brownian_v_dimensionality_);
 
                         const Vec3 velocity = initial_velocity_ + random_velocity;
 
@@ -137,9 +147,9 @@ class ParticleSingleton final : public ParticleGenerator {
     ParticleData pd_;
 
    public:
-    explicit ParticleSingleton(ParticleData pd) : pd_(std::move(pd)) {}
+    explicit ParticleSingleton(const ParticleData &pd) : pd_(pd) {}
 
     void ForEach(const std::function<void(const ParticleData &)> &call_back) const override {
-        call_back(ParticleData{std::move(pd_)});
+        call_back(pd_);
     }
 };

@@ -1,6 +1,6 @@
 version: 1
 discs:
-  - center: [20, 20, 0.0]
+  - center: [20, 20, 20]
     radius: 5
     height: 5
     spacing: 1.1225

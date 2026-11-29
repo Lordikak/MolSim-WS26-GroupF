@@ -43,11 +43,11 @@ std::size_t ReadPositiveCount(const Json &value, const std::string &field_name) 
 }
 
 double ReadPositiveRequiredDouble(const Json &value, const std::string &field_name) {
-    if (!value.is_number_float()) {
+    if (!value.is_number()) {
         throw std::invalid_argument("'" + field_name + "' must be a positive scalar double");
     }
 
-    // Read the scalar value and attempt to cast to integer
+    // Read the scalar value and attempt to cast to double
     try {
         const double val = value.get<double>();
         if (val <= 0) {
@@ -57,14 +57,14 @@ double ReadPositiveRequiredDouble(const Json &value, const std::string &field_na
         return val;
 
     } catch (const Json::parse_error &e) {
-        throw std::invalid_argument("'" + field_name + "' must be a string" +
+        throw std::invalid_argument("'" + field_name + "' must be a positive double" +
                                     std::string(e.what()));
     }
 }
 
 double ReadNNRequiredDouble(const Json &value, const std::string &field_name) {
     // if the field is present but malformed, complain
-    if (!value.is_number_float()) {
+    if (!value.is_number()) {
         throw std::invalid_argument("'" + field_name + "' must be a double");
     }
 
@@ -76,7 +76,7 @@ double ReadNNRequiredDouble(const Json &value, const std::string &field_name) {
 
         return static_cast<double>(val);
     } catch (const Json::parse_error &e) {
-        throw std::invalid_argument("'" + field_name + "' must be a string" +
+        throw std::invalid_argument("'" + field_name + "' must be a non-negative double" +
                                     std::string(e.what()));
     }
 }
@@ -108,7 +108,7 @@ double ReadNNDoubleAgainstDefault(const Json &value, const std::string &field_na
 
         return static_cast<double>(val);
     } catch (const Json::parse_error &e) {
-        throw std::invalid_argument("'" + field_name + "' must be a string" +
+        throw std::invalid_argument("'" + field_name + "' must be a non-negative double" +
                                     std::string(e.what()));
     }
 }
@@ -167,7 +167,7 @@ std::array<BoundaryCondition, 6> ReadBoundaryConditions(const Json &value,
     return result;
 }
 
-ParticleCuboid ParseCuboid(const Json &cuboid, std::size_t dimensionality) {
+ParticleCuboid ParseCuboid(const Json &cuboid) {
     const Vec3 origin = ReadVec3(cuboid.at("origin"), "origin");
     const Vec3 initial_velocity = ReadVec3(cuboid.at("initial_velocity"), "initial_velocity");
 
@@ -188,11 +188,22 @@ ParticleCuboid ParseCuboid(const Json &cuboid, std::size_t dimensionality) {
                  mass);
 
     // initialize the particle cuboid and return
-    return ParticleCuboid{origin,           {n1, n2, n3},      spacing,       mass,
-                          initial_velocity, brownian_velocity, dimensionality};
+    if (cuboid.contains("brownian_dimensionality")) {
+        const std::size_t dimensionality =
+            ReadPositiveCount(cuboid.at("brownian_dimensionality"), "brownian_dimensionality");
+        if ((dimensionality != 2) && (dimensionality != 3)) {
+            throw std::invalid_argument("'dimensionality' must be 2 or 3");
+        }
+        return ParticleCuboid{origin,           {n1, n2, n3},      spacing,       mass,
+                              initial_velocity, brownian_velocity, dimensionality};
+
+    } else {
+        return ParticleCuboid{origin, {n1, n2, n3},     spacing,
+                              mass,   initial_velocity, brownian_velocity};
+    }
 }
 
-ParticleDisc ParseDisc(const Json &disc, std::size_t dimensionality) {
+ParticleDisc ParseDisc(const Json &disc) {
     const Vec3 center = ReadVec3(disc.at("center"), "center");
     const Vec3 initial_velocity = ReadVec3(disc.at("initial_velocity"), "initial_velocity");
 
@@ -206,13 +217,26 @@ ParticleDisc ParseDisc(const Json &disc, std::size_t dimensionality) {
 
     SPDLOG_DEBUG("Disc centered at {}: radius {}, h = {}, m = {}", center, radius, spacing, mass);
 
-    return ParticleDisc{
-        center, radius, height, spacing, mass, initial_velocity, brownian_velocity, dimensionality};
+    // initialize the particle cuboid and return
+    if (disc.contains("brownian_dimensionality")) {
+        const std::size_t dimensionality =
+            ReadPositiveCount(disc.at("brownian_dimensionality"), "brownian_dimensionality");
+        if ((dimensionality != 2) && (dimensionality != 3)) {
+            throw std::invalid_argument("'dimensionality' must be 2 or 3");
+        }
+        return ParticleDisc{
+            center,        radius, height, spacing, mass, initial_velocity, brownian_velocity,
+            dimensionality};
+
+    } else {
+        return ParticleDisc{center, radius,           height,           spacing,
+                            mass,   initial_velocity, brownian_velocity};
+    }
 }
 
 }  // namespace
 
-GeneratorVector JsonReader::InitializeGenerators(const Json &value, std::size_t dimensionality) {
+GeneratorVector JsonReader::InitializeGenerators(const Json &value) {
     GeneratorVector generators;
 
     if (value.contains("cuboids")) {
@@ -224,8 +248,7 @@ GeneratorVector JsonReader::InitializeGenerators(const Json &value, std::size_t 
         SPDLOG_DEBUG("Reading {} cuboids from {}", cuboids.size(), file_path_);
 
         for (const auto &cuboid : cuboids) {
-            generators.push_back(
-                std::make_unique<ParticleCuboid>(ParseCuboid(cuboid, dimensionality)));
+            generators.push_back(std::make_unique<ParticleCuboid>(ParseCuboid(cuboid)));
         }
     }
 
@@ -238,7 +261,7 @@ GeneratorVector JsonReader::InitializeGenerators(const Json &value, std::size_t 
         SPDLOG_DEBUG("Reading {} discs from {}", discs.size(), file_path_);
 
         for (const auto &disc : discs) {
-            generators.push_back(std::make_unique<ParticleDisc>(ParseDisc(disc, dimensionality)));
+            generators.push_back(std::make_unique<ParticleDisc>(ParseDisc(disc)));
         }
     }
 
@@ -253,6 +276,9 @@ SimulationSpec JsonReader::Read(SimulationSettings user_defined) {
 
     const Json config = Json::parse(input_file);
 
+    // initialize generators for each molecule
+    auto generators = InitializeGenerators(config);
+
     if (config.at("version").get<int>() != 1) {
         throw std::invalid_argument("Unsupported JSON config version");
     }
@@ -264,12 +290,6 @@ SimulationSpec JsonReader::Read(SimulationSettings user_defined) {
     // read domain bounds and boundary conditions
     const Vec3 min_bounds = ReadVec3(config.at("bounds_minimum"), "bounds_minimum");
     const Vec3 max_bounds = ReadVec3(config.at("bounds_maximum"), "bounds_maximum");
-
-    // determine whether the simulation takes place on a 2d plain
-    const size_t dimensionality = (min_bounds[2] == max_bounds[2]) ? 2 : 3;
-
-    // initialize generators for each molecule
-    auto generators = InitializeGenerators(config, dimensionality);
 
     // read cutoff
     const double cutoff = ReadPositiveRequiredDouble(config.at("cutoff"), "cutoff");
@@ -290,7 +310,7 @@ SimulationSpec JsonReader::Read(SimulationSettings user_defined) {
             ? ReadNNDoubleAgainstDefault(config.at("delta_t"), "delta_t", user_defined.delta_t)
             : user_defined.delta_t;
     if (delta_t <= 0 || delta_t > end - start) {
-        throw std::invalid_argument("'delta_t' must be less than the duration of the simulation");
+        throw std::invalid_argument("'delta_t' must be <= the duration of the simulation");
     }
 
     return SimulationSpec{SimulationSettings{start, end, delta_t},

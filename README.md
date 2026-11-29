@@ -66,9 +66,9 @@ ctest --test-dir build
 | Option                   | Default  | Effect                                                                                                                                |
 |--------------------------|----------|---------------------------------------------------------------------------------------------------------------------------------------|
 | `input file`             | -        | Particle input data                                                                                                                   |
-| `--dt`                   | 0.014    | Set Time step size per iteration                                                                                                      |
-| `--end`                  | 1000     | Set End time                                                                                                                          |
-| `--start`                | 0        | Set Start time                                                                                                                        |
+| `--dt`                   | 0.014    | Set Time step size per iteration  *Overrides value in file                                                                            |
+| `--end`                  | 1000     | Set End time                      *Overrides value in file                                                                            |
+| `--start`                | 0        | Set Start time                    *Overrides value in file                                                                            |
 | `--format`               | `xyz`    | Formats to write the output as. comma separated. `xyz`, `vtk` (binary), `vtka` (ASCII)                                                |
 | `--write_every`          | 10       | Changes how often the output is written                                                                                               |
 | `-o`, `--output`         | `output` | Sets the output Directory                                                                                                             |

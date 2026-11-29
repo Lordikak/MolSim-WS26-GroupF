@@ -108,6 +108,10 @@ int main(int argc, char *argsv[]) {
         if (spec.settings.end_time <= spec.settings.start_time) {
             throw std::invalid_argument("end must be greater than the start time");
         }
+        if (spec.settings.delta_t <= 0 || spec.settings.delta_t > (spec.settings.end_time - spec.settings.start_time)) {
+            throw std::invalid_argument(
+                "'delta_t' must be a positive double <= the duration of the simulation");
+        }
     } catch (const std::exception &e) {
         SPDLOG_ERROR("Could not read input: {}", e.what());
         return 1;

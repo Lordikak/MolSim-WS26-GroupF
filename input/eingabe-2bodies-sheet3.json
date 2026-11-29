@@ -7,7 +7,8 @@
       "spacing" : 1.1225,
       "mass" : 1.0,
       "initial_velocity" : [ 0.0, 0.0, 0.0 ],
-      "brownian_velocity": 0.1
+      "brownian_velocity": 0.1,
+      "brownian_dimensionality": 2
     },
     {
       "origin" : [ 70, 60, 0.0 ],
@@ -15,7 +16,8 @@
       "spacing" : 1.1225,
       "mass" : 1.0,
       "initial_velocity" : [ 0.0, -10, 0.0 ],
-      "brownian_velocity": 0.1
+      "brownian_velocity": 0.1,
+      "brownian_dimensionality": 3
     }
   ],
   "bounds_minimum" : [0.0, 0.0, -1.0],
