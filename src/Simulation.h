@@ -57,7 +57,7 @@ class Simulation {
     }
 
     explicit Simulation(ParticleContainer pc, SimulationSettings settings, Kernel kernel = {})
-      : particles_{pc}, settings_(settings), kernel_(std::move(kernel)) {
+        : particles_{pc}, settings_(settings), kernel_(std::move(kernel)) {
         std::vector<ParticleData> data;
     }
     /**
