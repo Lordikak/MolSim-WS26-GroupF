@@ -5,6 +5,7 @@
 
 #include "utils/MaxwellBoltzmannDistribution.h"
 #include "utils/ParticleData.h"
+#include "utils/Vec3.h"
 
 class ParticleGenerator {
    public:
@@ -34,8 +35,9 @@ class ParticleCuboid final : public ParticleGenerator {
     std::size_t dimensionality_;  // either two or three
 
    public:
-    ParticleCuboid(Vec3 min, std::array<std::size_t, 3> dimensions, double spacing, double mass,
-                   Vec3 initial_velocity, double brownian_velocity, std::size_t dimensionality)
+    ParticleCuboid(const Vec3 &min, const std::array<std::size_t, 3> &dimensions,
+                   const double spacing, const double mass, const Vec3 &initial_velocity,
+                   const double brownian_velocity, const std::size_t dimensionality)
         : min_(min),
           dimensions_(dimensions),
           spacing_(spacing),
@@ -48,14 +50,14 @@ class ParticleCuboid final : public ParticleGenerator {
         for (std::size_t i = 0; i < dimensions_[0]; ++i) {
             for (std::size_t j = 0; j < dimensions_[1]; ++j) {
                 for (std::size_t k = 0; k < dimensions_[2]; ++k) {
-                    Vec3 position{min_[0] + static_cast<double>(i) * spacing_,
-                                  min_[1] + static_cast<double>(j) * spacing_,
-                                  min_[2] + static_cast<double>(k) * spacing_};
+                    const Vec3 position{min_[0] + static_cast<double>(i) * spacing_,
+                                        min_[1] + static_cast<double>(j) * spacing_,
+                                        min_[2] + static_cast<double>(k) * spacing_};
 
                     auto random_velocity =
                         maxwellBoltzmannDistributedVelocity(brownian_velocity_, dimensionality_);
 
-                    Vec3 velocity = initial_velocity_ + random_velocity;
+                    const Vec3 velocity = initial_velocity_ + random_velocity;
 
                     call_back(ParticleData{position, velocity, mass_});
                 }
@@ -84,8 +86,9 @@ class ParticleDisc final : public ParticleGenerator {
     std::size_t dimensionality_;  // either two or three
 
    public:
-    ParticleDisc(Vec3 center, std::size_t radius, std::size_t height, double spacing, double mass,
-                 Vec3 initial_velocity, double brownian_velocity, std::size_t dimensionality)
+    ParticleDisc(const Vec3 &center, const std::size_t radius, const std::size_t height,
+                 const double spacing, const double mass, const Vec3 &initial_velocity,
+                 const double brownian_velocity, const std::size_t dimensionality)
         : center_(center),
           radius_(radius),
           height_(height),
@@ -107,14 +110,14 @@ class ParticleDisc final : public ParticleGenerator {
                     // if distance from center leq to radius, initialize
                     // avoid sqrt
                     if (i * i + j * j <= r2) {
-                        Vec3 position{center_[0] + static_cast<double>(i) * spacing_,
-                                      center_[1] + static_cast<double>(j) * spacing_,
-                                      center_[2] + static_cast<double>(k) * spacing_};
+                        const Vec3 position{center_[0] + static_cast<double>(i) * spacing_,
+                                            center_[1] + static_cast<double>(j) * spacing_,
+                                            center_[2] + static_cast<double>(k) * spacing_};
 
                         auto random_velocity = maxwellBoltzmannDistributedVelocity(
                             brownian_velocity_, dimensionality_);
 
-                        Vec3 velocity = initial_velocity_ + random_velocity;
+                        const Vec3 velocity = initial_velocity_ + random_velocity;
 
                         call_back(ParticleData{position, velocity, mass_});
                     }

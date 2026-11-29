@@ -20,8 +20,8 @@
 namespace file_reader {
 
 SimulationSpec TxtReader::Read(SimulationSettings user_defined) {
-    GeneratorVector generators;
     if (std::ifstream input_file(file_path_); input_file.is_open()) {
+        GeneratorVector generators;
         Vec3 x{};
         Vec3 v{};
         double m;
@@ -63,8 +63,7 @@ SimulationSpec TxtReader::Read(SimulationSettings user_defined) {
             SPDLOG_TRACE("Read line: {}", tmp_string);
         }
 
-        return SimulationSpec(user_defined, DomainSettings{{0, 0, 0}, {100, 100, 100}},
-                              std::move(generators));
+        return SimulationSpec{user_defined, std::nullopt, std::move(generators)};
     } else {
         throw std::runtime_error(fmt::format("Error: could not open file {}", file_path_));
     }

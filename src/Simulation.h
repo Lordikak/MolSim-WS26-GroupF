@@ -46,20 +46,20 @@ class Simulation {
 
    public:
     explicit Simulation(SimulationSpec spec, Kernel kernel = {})
-        : particles_{spec.domain.min, spec.domain.max, spec.domain.cutoff},
+        : particles_{spec.domain ? ParticleContainer{spec.domain->min, spec.domain->max,
+                                                     spec.domain->cutoff}
+                                 : ParticleContainer{}},
           settings_(spec.settings),
           kernel_(std::move(kernel)) {
-        std::vector<ParticleData> data;
         auto cb = [&](const ParticleData &particle) { particles_.add(particle); };
         for (auto &gen : spec.generators) {
             gen->ForEach(cb);
         }
     }
 
-    explicit Simulation(ParticleContainer pc, SimulationSettings settings, Kernel kernel = {})
-        : particles_{pc}, settings_(settings), kernel_(std::move(kernel)) {
-        std::vector<ParticleData> data;
-    }
+    explicit Simulation(ParticleContainer pc, const SimulationSettings &settings,
+                        Kernel kernel = {})
+        : particles_{std::move(pc)}, settings_(settings), kernel_(std::move(kernel)) {}
     /**
      * @brief Calculates each iteration of a simulation run
      *

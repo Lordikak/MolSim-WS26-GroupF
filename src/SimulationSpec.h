@@ -35,6 +35,6 @@ struct SimulationSettings {
  */
 struct SimulationSpec {
     SimulationSettings settings;
-    DomainSettings domain;
+    std::optional<DomainSettings> domain;
     GeneratorVector generators;
 };

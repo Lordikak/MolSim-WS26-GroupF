@@ -129,11 +129,11 @@ int main(int argc, char *argsv[]) {
                                      ? StepCallback{[](const ParticleContainer &, int, double) {}}
                                      : StepCallback{post_iter};
 
-    const double cutoff = spec.domain.cutoff;
-    simulation::Simulation sim{
-        std::move(spec),
-        LennardJones{.r_cutoff = cutoff},
-    };
+    LennardJones kernel{};
+    if (spec.domain) {
+        kernel.r_cutoff = spec.domain->cutoff;
+    }
+    simulation::Simulation sim{std::move(spec), kernel};
 
     const auto start = std::chrono::steady_clock::now();
     sim.Run(on_step);
