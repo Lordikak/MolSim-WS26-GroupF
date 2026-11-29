@@ -125,48 +125,14 @@ void ParticleContainer::reserve(const std::size_t n) {
     type_.reserve(n);
 }
 
+constexpr std::size_t Axis(const boundary::Face face) { return static_cast<std::size_t>(face) / 2; }
+constexpr bool IsMax(const boundary::Face face) { return static_cast<std::size_t>(face) % 2 == 1; }
+
 // Mirror a particle's position across the selected domain face.
-Vec3 ParticleContainer::GhostParticlePosition(const Vec3 &position, Face face) {
-    Vec3 ghost_x = position;
-    std::size_t axis = 0;
-    double boundary = 0.0;
-
-    switch (face) {
-        case Face::kXMin:
-            axis = 0;
-            boundary = grid_.DomainMin()[0];
-            break;
-        case Face::kXMax:
-            axis = 0;
-            boundary = grid_.DomainMax()[0];
-            break;
-        case Face::kYMin:
-            axis = 1;
-            boundary = grid_.DomainMin()[1];
-            break;
-        case Face::kYMax:
-            axis = 1;
-            boundary = grid_.DomainMax()[1];
-            break;
-        case Face::kZMin:
-            axis = 2;
-            boundary = grid_.DomainMin()[2];
-            break;
-        case Face::kZMax:
-            axis = 2;
-            boundary = grid_.DomainMax()[2];
-            break;
-        default:
-            return position;
-    }
-
-    ghost_x[axis] = 2.0 * boundary - ghost_x[axis];
-    return ghost_x;
-}
-
-void ParticleContainer::ApplyGravity(Index index_start, Index index_end, const Vec3 &gravity) {
-    for (Index i = index_start; i < index_end; ++i) {
-        const Vec3 gravity_force = m_[i] * gravity;
-        f_.set(i, f_.get(i) + gravity_force);
-    }
+Vec3 ParticleContainer::GhostParticlePosition(const Vec3 &position, const boundary::Face face) {
+    const std::size_t axis = Axis(face);
+    const double wall = IsMax(face) ? grid_.DomainMax()[axis] : grid_.DomainMin()[axis];
+    Vec3 ghost_position = position;
+    ghost_position[axis] = 2 * wall - position[axis];
+    return ghost_position;
 }
