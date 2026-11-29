@@ -7,7 +7,7 @@
 #include <string>
 
 #include "Simulation.h"
-#include "SimulationConfig.h"
+#include "SimulationSpec.h"
 #include "inputReader/FileReader.h"
 #include "outputWriter/OutputWriter.h"
 #include "utils/Logging.h"
@@ -129,9 +129,10 @@ int main(int argc, char *argsv[]) {
                                      ? StepCallback{[](const ParticleContainer &, int, double) {}}
                                      : StepCallback{post_iter};
 
+    const double cutoff = spec.domain.cutoff;
     simulation::Simulation sim{
         std::move(spec),
-        LennardJones{.r_cutoff = spec.domain.cutoff},
+        LennardJones{.r_cutoff = cutoff},
     };
 
     const auto start = std::chrono::steady_clock::now();

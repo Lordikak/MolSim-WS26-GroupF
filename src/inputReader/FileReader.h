@@ -5,7 +5,7 @@
 #include <string>
 
 #include "ParticleContainer.h"
-#include "SimulationConfig.h"
+#include "SimulationSpec.h"
 
 namespace file_reader {
 

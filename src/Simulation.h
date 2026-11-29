@@ -4,7 +4,7 @@
 
 #include "LennardJones.h"
 #include "ParticleContainer.h"
-#include "SimulationConfig.h"
+#include "SimulationSpec.h"
 #include "spdlog/spdlog.h"
 
 namespace simulation {
@@ -45,11 +45,10 @@ class Simulation {
     void CalculateF();
 
    public:
-    Simulation(ParticleContainer container, const SimulationSettings &settings, Kernel kernel = {})
-        : particles_(std::move(container)), settings_(settings), kernel_(std::move(kernel)) {}
-
     explicit Simulation(SimulationSpec spec, Kernel kernel = {})
-        : particles_{spec.domain}, settings_(spec.settings), kernel_(std::move(kernel)) {
+        : particles_{spec.domain.min, spec.domain.max, spec.domain.cutoff},
+          settings_(spec.settings),
+          kernel_(std::move(kernel)) {
         std::vector<ParticleData> data;
         auto cb = [&](const ParticleData &particle) { particles_.add(particle); };
         for (auto &gen : spec.generators) {
@@ -57,6 +56,10 @@ class Simulation {
         }
     }
 
+    explicit Simulation(ParticleContainer pc, SimulationSettings settings, Kernel kernel = {})
+      : particles_{pc}, settings_(settings), kernel_(std::move(kernel)) {
+        std::vector<ParticleData> data;
+    }
     /**
      * @brief Calculates each iteration of a simulation run
      *

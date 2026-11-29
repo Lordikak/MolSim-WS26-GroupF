@@ -5,7 +5,7 @@
 
 #include "FileReader.h"
 #include "ParticleContainer.h"
-#include "SimulationConfig.h"
+#include "SimulationSpec.h"
 #include "nlohmann/json.hpp"
 
 namespace file_reader {
@@ -53,46 +53,7 @@ namespace file_reader {
  *  - end : positive double end time of the simulation > start
  *  - delta_t : positive double timestep of the simulation < end-start
  *
- * Example:
- * @code
- * {
- *   "version": 1,
- *   "cuboids": {
- *     {
- *       "origin": [0.0, 0.0, 0.0],
- *       "dimensions": [40, 8, 1],
- *       "spacing": 1.1225,
- *       "mass": 1.0,
- *       "initial_velocity": [0.0, 0.0, 0.0],
- *       "brownian_velocity": 0.1
- *     },
- *     {
- *       "origin": [15.0, 15.0, 0.0],
- *       "dimensions": [8, 8, 1],
- *       "spacing": 1.1225,
- *       "mass": 1.0,
- *       "initial_velocity": [0.0, -10.0, 0.0],
- *       "brownian_velocity": 0.1
- *     },
- *     "discs": {
- *       "center": [35.0, 55.0, 0.0],
- *       "radius": 5,
- *       "height": 4,
- *       "spacing": 1.1225,
- *       "mass": 1.0,
- *       "initial_velocity": [0.0, 70.0, 0.0],
- *       "brownian_velocity": 0.1
- *     },
- *     "boundary_conditions": {
- *       "min_x" : outflow
- *       "max_x" : outflow
- *       "min_y" : outflow
- *       "max_y" : outflow
- *       "min_y" : outflow
- *       "min_y" : outflow
- *     }
- * }
- * @endcode
+ * Example in input/eingabe-2bodies-lennard-jones.json
  */
 class JsonReader final : public FileReader {
     const std::string file_path_;
@@ -102,7 +63,7 @@ class JsonReader final : public FileReader {
      * @param value the cuboid or disc to be defined
      * @return a vector of ParticleCuboids and ParticleDiscs to initialize molecules later
      */
-    GeneratorVector InitializeGenerators(const nlohmann::json &value);
+    GeneratorVector InitializeGenerators(const nlohmann::json &value, std::size_t dimensionality);
 
    public:
     /**

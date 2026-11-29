@@ -10,8 +10,7 @@
 #include <string>
 
 #include "FileReader.h"
-#include "SimulationConfig.h"
-#include "nlohmann/json.hpp"
+#include "SimulationSpec.h"
 
 namespace file_reader {
 
@@ -56,7 +55,7 @@ class TxtReader final : public FileReader {
      * @return SimulationSpec struct containing configuration data for simulation and domain,
      * along with particle generators
      */
-    SimulationSpec Read(SimulationSettings user_defined);
+    SimulationSpec Read(SimulationSettings user_defined) override;
 };
 
 }  // namespace file_reader

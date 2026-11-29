@@ -98,7 +98,7 @@ Example in `input/eingabe-2bodies-lennard-jones.json`
 
 Contains cuboid arrays with identical definition to above. Reads boundary behavior specification e.g. Outflow or Reflection.
 
-Example in `jndoshousioish`
+Example in `input/eingabe-2bodies-sheet3.yaml`
 
 ### TXT Input
 

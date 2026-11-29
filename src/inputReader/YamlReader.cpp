@@ -5,9 +5,8 @@
 #include <yaml-cpp/yaml.h>
 
 #include "ParticleContainer.h"
-#include "SimulationConfig.h"
+#include "SimulationSpec.h"
 #include "utils/BoundaryFace.h"
-#include "utils/MaxwellBoltzmannDistribution.h"
 
 namespace file_reader {
 namespace {
@@ -61,6 +60,25 @@ double ReadPositiveRequiredDouble(const YAML::Node &value, const std::string &fi
 
         return val;
 
+    } catch (const YAML::BadConversion &e) {
+        throw std::invalid_argument("'" + field_name + "' must be a string" +
+                                    std::string(e.what()));
+    }
+}
+
+double ReadNNRequiredDouble(const YAML::Node &value, const std::string &field_name) {
+    // if the field is present but malformed, complain
+    if (!value.IsScalar()) {
+        throw std::invalid_argument("'" + field_name + "' must be a scalar");
+    }
+
+    try {
+        const double val = value.as<double>();
+        if (val < 0.0) {
+            throw std::invalid_argument("'" + field_name + "' must be a non-negative double");
+        }
+
+        return static_cast<double>(val);
     } catch (const YAML::BadConversion &e) {
         throw std::invalid_argument("'" + field_name + "' must be a string" +
                                     std::string(e.what()));
@@ -128,6 +146,12 @@ std::array<BoundaryCondition, 6> ReadBoundaryConditions(const YAML::Node &value,
 
     std::array<BoundaryCondition, 6> result;
 
+    // check for too many or too few boundaries
+    if (value.size() != kBoundaryKeys.size()) {
+        throw std::invalid_argument("'" + field_name +
+                                    "' wrong number of boundary face : condition pairs");
+    }
+
     for (std::size_t i = 0; i < kBoundaryKeys.size(); ++i) {
         const auto node = value[std::string(kBoundaryKeys[i])];
         std::string key(kBoundaryKeys[i]);
@@ -146,9 +170,7 @@ std::array<BoundaryCondition, 6> ReadBoundaryConditions(const YAML::Node &value,
     return result;
 }
 
-ParticleCuboid ParseCuboid(const YAML::Node &cuboid) {
-    ParticleCuboid pc;
-
+ParticleCuboid ParseCuboid(const YAML::Node &cuboid, std::size_t dimensionality) {
     const Vec3 origin = ReadVec3(cuboid["origin"], "origin");
     const Vec3 initial_velocity = ReadVec3(cuboid["initial_velocity"], "initial_velocity");
 
@@ -163,52 +185,39 @@ ParticleCuboid ParseCuboid(const YAML::Node &cuboid) {
     const double spacing = ReadPositiveRequiredDouble(cuboid["spacing"], "spacing");
     const double mass = ReadPositiveRequiredDouble(cuboid["mass"], "mass");
     const double brownian_velocity =
-        ReadPositiveRequiredDouble(cuboid["brownian_velocity"], "brownian_velocity");
+        ReadNNRequiredDouble(cuboid["brownian_velocity"], "brownian_velocity");
 
     SPDLOG_DEBUG("Cuboid at {}: {}x{}x{} particles, h = {}, m = {}", origin, n1, n2, n3, spacing,
                  mass);
 
     // initialize the particle cuboid and return
-    pc.min = origin;
-    pc.dimensions = {n1, n2, n3};
-    pc.spacing = spacing;
-    pc.mass = mass;
-    pc.initial_velocity = initial_velocity;
-    pc.brownian_velocity = brownian_velocity;
-
-    return pc;
+    return ParticleCuboid{origin,           {n1, n2, n3},      spacing,       mass,
+                          initial_velocity, brownian_velocity, dimensionality};
 }
 
-ParticleDisc ParseDisc(const YAML::Node &disc) {
-    ParticleDisc pd;
-
+ParticleDisc ParseDisc(const YAML::Node &disc, std::size_t dimensionality) {
     const Vec3 center = ReadVec3(disc["center"], "center");
-    const Vec3 initial_velocity = ReadVec3(disc["initial_velocity"], "initial_velocity");
 
     const std::size_t radius = ReadPositiveCount(disc["radius"], "radius");
     const std::size_t height = ReadPositiveCount(disc["height"], "height");
 
     const double spacing = ReadPositiveRequiredDouble(disc["spacing"], "spacing");
     const double mass = ReadPositiveRequiredDouble(disc["mass"], "mass");
+
+    const Vec3 initial_velocity = ReadVec3(disc["initial_velocity"], "initial_velocity");
     const double brownian_velocity =
-        ReadPositiveRequiredDouble(disc["brownian_velocity"], "brownian_velocity");
+        ReadNNRequiredDouble(disc["brownian_velocity"], "brownian_velocity");
 
     SPDLOG_DEBUG("Disc centered at {}: radius {}, h = {}, m = {}", center, radius, spacing, mass);
 
-    pd.center = center;
-    pd.radius = radius;
-    pd.height = height;
-    pd.spacing = spacing;
-    pd.mass = mass;
-    pd.initial_velocity = initial_velocity;
-    pd.brownian_velocity = brownian_velocity;
-
-    return pd;
+    return ParticleDisc{
+        center, radius, height, spacing, mass, initial_velocity, brownian_velocity, dimensionality};
 }
 
 }  // namespace
 
-GeneratorVector YamlReader::InitializeGenerators(const YAML::Node &value) {
+GeneratorVector YamlReader::InitializeGenerators(const YAML::Node &value,
+                                                 std::size_t dimensionality) {
     GeneratorVector generators;
 
     const auto &cuboids = value["cuboids"];
@@ -222,7 +231,8 @@ GeneratorVector YamlReader::InitializeGenerators(const YAML::Node &value) {
         SPDLOG_DEBUG("Reading {} cuboids from {}", cuboids.size(), file_path_);
 
         for (const auto &cuboid : cuboids) {
-            generators.push_back(std::make_unique<ParticleCuboid>(ParseCuboid(cuboid)));
+            generators.push_back(
+                std::make_unique<ParticleCuboid>(ParseCuboid(cuboid, dimensionality)));
         }
     }
 
@@ -234,7 +244,7 @@ GeneratorVector YamlReader::InitializeGenerators(const YAML::Node &value) {
         SPDLOG_DEBUG("Reading {} discs from {}", discs.size(), file_path_);
 
         for (const auto &disc : discs) {
-            generators.push_back(std::make_unique<ParticleDisc>(ParseDisc(disc)));
+            generators.push_back(std::make_unique<ParticleDisc>(ParseDisc(disc, dimensionality)));
         }
     }
 
@@ -248,9 +258,6 @@ SimulationSpec YamlReader::Read(SimulationSettings user_defined) {
         throw std::invalid_argument("Unsupported YAML config version");
     }
 
-    // initialize generators for each molecule
-    auto generators = InitializeGenerators(config);
-
     // read domain boundary behavior
     const auto behaviors =
         ReadBoundaryConditions(config["boundary_conditions"], "boundary_conditions");
@@ -258,6 +265,12 @@ SimulationSpec YamlReader::Read(SimulationSettings user_defined) {
     // read domain bounds and boundary conditions
     const Vec3 min_bounds = ReadVec3(config["bounds_minimum"], "bounds_minimum");
     const Vec3 max_bounds = ReadVec3(config["bounds_maximum"], "bounds_maximum");
+
+    // determine whether the simulation takes place on a 2d plain
+    const size_t dimensionality = (min_bounds[2] == max_bounds[2]) ? 2 : 3;
+
+    // initialize generators for each molecule
+    auto generators = InitializeGenerators(config, dimensionality);
 
     // read cutoff
     const double cutoff = ReadPositiveRequiredDouble(config["cutoff"], "cutoff");
@@ -271,14 +284,13 @@ SimulationSpec YamlReader::Read(SimulationSettings user_defined) {
     }
     const double delta_t =
         ReadNNDoubleAgainstDefault(config["delta_t"], "delta_t", user_defined.delta_t);
-    if (delta_t > end - start) {
-        throw std::invalid_argument("'delta_t' must be less than the duration of the simulation");
+    if (delta_t <= 0 || delta_t > end - start) {
+        throw std::invalid_argument(
+            "'delta_t' must be a positive double less than the duration of the simulation");
     }
 
-    SimulationSettings ss = SimulationSettings(start, end, delta_t);
-    DomainSettings ds = DomainSettings(min_bounds, max_bounds, cutoff, behaviors);
-    SimulationSpec spec = SimulationSpec(ss, ds, std::move(generators));
-
-    return spec;
+    return SimulationSpec{SimulationSettings{start, end, delta_t},
+                          DomainSettings{min_bounds, max_bounds, cutoff, behaviors},
+                          std::move(generators)};
 }
 }  // namespace file_reader

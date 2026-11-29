@@ -6,7 +6,8 @@
 #include "utils/MaxwellBoltzmannDistribution.h"
 #include "utils/ParticleData.h"
 
-struct ParticleGenerator {
+class ParticleGenerator {
+   public:
     virtual ~ParticleGenerator() = default;
     virtual void ForEach(const std::function<void(const ParticleData &)> &call_back) const = 0;
 };
@@ -21,29 +22,42 @@ using GeneratorVector = std::vector<std::unique_ptr<ParticleGenerator>>;
  *
  * overloads an iterator with callback for particle initialization
  */
-struct ParticleCuboid : ParticleGenerator {
-    Vec3 min;
-    std::array<std::size_t, 3> dimensions;
-    double spacing;
-    double mass;
+class ParticleCuboid final : public ParticleGenerator {
+   private:
+    Vec3 min_;
+    std::array<std::size_t, 3> dimensions_;
+    double spacing_;
+    double mass_;
+    Vec3 initial_velocity_;
+    double brownian_velocity_;
 
-    Vec3 initial_velocity;
-    double brownian_velocity;
+    std::size_t dimensionality_;  // either two or three
+
+   public:
+    ParticleCuboid(Vec3 min, std::array<std::size_t, 3> dimensions, double spacing, double mass,
+                   Vec3 initial_velocity, double brownian_velocity, std::size_t dimensionality)
+        : min_(min),
+          dimensions_(dimensions),
+          spacing_(spacing),
+          mass_(mass),
+          initial_velocity_(initial_velocity),
+          brownian_velocity_(brownian_velocity),
+          dimensionality_(dimensionality) {}
 
     void ForEach(const std::function<void(const ParticleData &)> &call_back) const override {
-        for (std::size_t i = 0; i < dimensions[0]; ++i) {
-            for (std::size_t j = 0; j < dimensions[1]; ++j) {
-                for (std::size_t k = 0; k < dimensions[2]; ++k) {
-                    Vec3 position{min[0] + static_cast<double>(i) * spacing,
-                                  min[1] + static_cast<double>(j) * spacing,
-                                  min[2] + static_cast<double>(k) * spacing};
+        for (std::size_t i = 0; i < dimensions_[0]; ++i) {
+            for (std::size_t j = 0; j < dimensions_[1]; ++j) {
+                for (std::size_t k = 0; k < dimensions_[2]; ++k) {
+                    Vec3 position{min_[0] + static_cast<double>(i) * spacing_,
+                                  min_[1] + static_cast<double>(j) * spacing_,
+                                  min_[2] + static_cast<double>(k) * spacing_};
 
                     auto random_velocity =
-                        maxwellBoltzmannDistributedVelocity(brownian_velocity, 2);
+                        maxwellBoltzmannDistributedVelocity(brownian_velocity_, dimensionality_);
 
-                    Vec3 velocity = initial_velocity + random_velocity;
+                    Vec3 velocity = initial_velocity_ + random_velocity;
 
-                    call_back(ParticleData{position, velocity, mass});
+                    call_back(ParticleData{position, velocity, mass_});
                 }
             }
         }
@@ -57,39 +71,52 @@ struct ParticleCuboid : ParticleGenerator {
  * as well as the velocity of the whole cylinder and the spacing between and mass of each particle
  * contains the mean value of the brownian velocity
  */
-struct ParticleDisc : ParticleGenerator {
-    Vec3 center;
-    std::size_t radius;
-    std::size_t height;
-    double spacing;
-    double mass;
+class ParticleDisc final : public ParticleGenerator {
+   private:
+    Vec3 center_;
+    std::size_t radius_;
+    std::size_t height_;
+    double spacing_;
+    double mass_;
+    Vec3 initial_velocity_;
+    double brownian_velocity_;
 
-    Vec3 initial_velocity;
-    double brownian_velocity;
+    std::size_t dimensionality_;  // either two or three
+
+   public:
+    ParticleDisc(Vec3 center, std::size_t radius, std::size_t height, double spacing, double mass,
+                 Vec3 initial_velocity, double brownian_velocity, std::size_t dimensionality)
+        : center_(center),
+          radius_(radius),
+          height_(height),
+          spacing_(spacing),
+          mass_(mass),
+          initial_velocity_(initial_velocity),
+          brownian_velocity_(brownian_velocity),
+          dimensionality_(dimensionality) {}
 
     void ForEach(const std::function<void(const ParticleData &)> &call_back) const override {
-        // calculate and save the radius squared distance. Avoid overflows
-        const long long r2 = radius * radius;
-
-        const int r = radius;
+        // calculate and save the radius squared distance
+        const int r = static_cast<int>(radius_);
+        const int r2 = r * r;
 
         // consider a square of length 2 * radius
         for (int i = -r; i <= r; ++i) {
             for (int j = -r; j <= r; ++j) {
-                for (std::size_t k = 0; k < height; ++k) {
+                for (std::size_t k = 0; k < height_; ++k) {
                     // if distance from center leq to radius, initialize
                     // avoid sqrt
                     if (i * i + j * j <= r2) {
-                        Vec3 position{center[0] + static_cast<double>(i) * spacing,
-                                      center[1] + static_cast<double>(j) * spacing,
-                                      center[2] + static_cast<double>(k) * spacing};
+                        Vec3 position{center_[0] + static_cast<double>(i) * spacing_,
+                                      center_[1] + static_cast<double>(j) * spacing_,
+                                      center_[2] + static_cast<double>(k) * spacing_};
 
-                        auto random_velocity =
-                            maxwellBoltzmannDistributedVelocity(brownian_velocity, 2);
+                        auto random_velocity = maxwellBoltzmannDistributedVelocity(
+                            brownian_velocity_, dimensionality_);
 
-                        Vec3 velocity = initial_velocity + random_velocity;
+                        Vec3 velocity = initial_velocity_ + random_velocity;
 
-                        call_back(ParticleData{position, velocity, mass});
+                        call_back(ParticleData{position, velocity, mass_});
                     }
                 }
             }
@@ -102,13 +129,14 @@ struct ParticleDisc : ParticleGenerator {
  *
  * generates a single particle with a position, velocity, and mass
  */
-struct ParticleSingleton : ParticleGenerator {
-    ParticleData pd;
+class ParticleSingleton final : public ParticleGenerator {
+   private:
+    ParticleData pd_;
 
    public:
-    explicit ParticleSingleton(ParticleData pd) : pd(std::move(pd)) {}
+    explicit ParticleSingleton(ParticleData pd) : pd_(std::move(pd)) {}
 
     void ForEach(const std::function<void(const ParticleData &)> &call_back) const override {
-        call_back(ParticleData{pd});
+        call_back(ParticleData{std::move(pd_)});
     }
 };

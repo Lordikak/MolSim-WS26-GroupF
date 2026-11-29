@@ -14,8 +14,8 @@ cuboids:
     initial_velocity: [0.0, -10, 0.0]
     brownian_velocity: 0.1
 
-bounds_minimum: [0.0, 0.0, 0.0]
-bounds_maximum: [100.0, 100.0, 100.0]
+bounds_minimum: [0.0, 0.0, -1.0]
+bounds_maximum: [500.0, 500.0, 1.0]
 cutoff: 3.0
 
 boundary_conditions:
@@ -28,4 +28,4 @@ boundary_conditions:
 
 start: 0.0
 end: 10.0
-delta_t: 0.005
+delta_t: 0.0005

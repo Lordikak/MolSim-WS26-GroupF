@@ -4,7 +4,7 @@
 #include <string>
 
 #include "FileReader.h"
-#include "SimulationConfig.h"
+#include "SimulationSpec.h"
 
 namespace file_reader {
 /**
@@ -48,40 +48,7 @@ namespace file_reader {
  *  - end : non-negative double end time of the simulation >= start
  *  - delta_t : positive double timestep of the simulation < end-start
  *
- * Example:
- * @code
-version: 1
-cuboids:
-  - origin: [20, 20, 0.0]
-    dimensions: [20, 20, 1]
-    spacing: 1.1225
-    mass: 1.0
-    initial_velocity: [0.0, 0.0, 0.0]
-    brownian_velocity: 0.1
-
-  - origin: [70, 60, 0.0]
-    dimensions: [20, 20, 1]
-    spacing: 1.1225
-    mass: 1.0
-    initial_velocity: [0.0, -10, 0.0]
-    brownian_velocity: 0.1
-
-bounds_minimum: [0.0,0.0,0.0]
-bounds_maximum: [100.0, 100.0, 100.0]
-cutoff: 3.0
-
-boundary_conditions:
-  min_x: reflecting
-  max_x: reflecting
-  min_y: reflecting
-  max_y: reflecting
-  min_z: outflow
-  max_z: outflow
-
-start: 1.0
-end: 10.0
-delta_t: 0.005
- * @endcode
+ * Example: in input/eingabe-2bodies-sheet3.json
  */
 
 class YamlReader final : public FileReader {
@@ -92,7 +59,7 @@ class YamlReader final : public FileReader {
      * @param value the cuboid or disc to be defined
      * @return a vector of ParticleCuboids and ParticleDiscs to initialize molecules later
      */
-    GeneratorVector InitializeGenerators(const YAML::Node &value);
+    GeneratorVector InitializeGenerators(const YAML::Node &value, std::size_t dimensionality);
 
    public:
     /**

@@ -50,12 +50,31 @@ double ReadPositiveRequiredDouble(const Json &value, const std::string &field_na
     // Read the scalar value and attempt to cast to integer
     try {
         const double val = value.get<double>();
-        if (val < 0) {
+        if (val <= 0) {
             throw std::invalid_argument("'" + field_name + "' must be a positive double");
         }
 
         return val;
 
+    } catch (const Json::parse_error &e) {
+        throw std::invalid_argument("'" + field_name + "' must be a string" +
+                                    std::string(e.what()));
+    }
+}
+
+double ReadNNRequiredDouble(const Json &value, const std::string &field_name) {
+    // if the field is present but malformed, complain
+    if (!value.is_number_float()) {
+        throw std::invalid_argument("'" + field_name + "' must be a double");
+    }
+
+    try {
+        const double val = value.get<double>();
+        if (val < 0.0) {
+            throw std::invalid_argument("'" + field_name + "' must be a non-negative double");
+        }
+
+        return static_cast<double>(val);
     } catch (const Json::parse_error &e) {
         throw std::invalid_argument("'" + field_name + "' must be a string" +
                                     std::string(e.what()));
@@ -123,13 +142,20 @@ std::array<BoundaryCondition, 6> ReadBoundaryConditions(const Json &value,
 
     std::array<BoundaryCondition, 6> result;
 
+    // check for too many or too few boundaries
+    if (value.size() != kBoundaryKeys.size()) {
+        throw std::invalid_argument("'" + field_name +
+                                    "' wrong number of boundary face : condition pairs");
+    }
+
     for (std::size_t i = 0; i < kBoundaryKeys.size(); ++i) {
-        const auto node = value.at(std::string(kBoundaryKeys[i]));
         std::string key(kBoundaryKeys[i]);
 
-        if (node.is_null()) {
-            throw std::invalid_argument("'" + field_name + "' missing from input file");
+        if (!value.contains(key)) {
+            throw std::invalid_argument("'" + field_name + "' missing key from input file");
         }
+
+        const auto node = value.at(std::string(kBoundaryKeys[i]));
 
         if (!node.is_string()) {
             throw std::invalid_argument("'" + field_name + "' must be an appropriate string");
@@ -141,9 +167,7 @@ std::array<BoundaryCondition, 6> ReadBoundaryConditions(const Json &value,
     return result;
 }
 
-ParticleCuboid ParseCuboid(const Json &cuboid) {
-    ParticleCuboid pc;
-
+ParticleCuboid ParseCuboid(const Json &cuboid, std::size_t dimensionality) {
     const Vec3 origin = ReadVec3(cuboid.at("origin"), "origin");
     const Vec3 initial_velocity = ReadVec3(cuboid.at("initial_velocity"), "initial_velocity");
 
@@ -158,25 +182,17 @@ ParticleCuboid ParseCuboid(const Json &cuboid) {
     const double spacing = ReadPositiveRequiredDouble(cuboid.at("spacing"), "spacing");
     const double mass = ReadPositiveRequiredDouble(cuboid.at("mass"), "mass");
     const double brownian_velocity =
-        ReadPositiveRequiredDouble(cuboid.at("brownian_velocity"), "brownian_velocity");
+        ReadNNRequiredDouble(cuboid.at("brownian_velocity"), "brownian_velocity");
 
     SPDLOG_DEBUG("Cuboid at {}: {}x{}x{} particles, h = {}, m = {}", origin, n1, n2, n3, spacing,
                  mass);
 
     // initialize the particle cuboid and return
-    pc.min = origin;
-    pc.dimensions = {n1, n2, n3};
-    pc.spacing = spacing;
-    pc.mass = mass;
-    pc.initial_velocity = initial_velocity;
-    pc.brownian_velocity = brownian_velocity;
-
-    return pc;
+    return ParticleCuboid{origin,           {n1, n2, n3},      spacing,       mass,
+                          initial_velocity, brownian_velocity, dimensionality};
 }
 
-ParticleDisc ParseDisc(const Json &disc) {
-    ParticleDisc pd;
-
+ParticleDisc ParseDisc(const Json &disc, std::size_t dimensionality) {
     const Vec3 center = ReadVec3(disc.at("center"), "center");
     const Vec3 initial_velocity = ReadVec3(disc.at("initial_velocity"), "initial_velocity");
 
@@ -186,24 +202,17 @@ ParticleDisc ParseDisc(const Json &disc) {
     const double spacing = ReadPositiveRequiredDouble(disc.at("spacing"), "spacing");
     const double mass = ReadPositiveRequiredDouble(disc.at("mass"), "mass");
     const double brownian_velocity =
-        ReadPositiveRequiredDouble(disc.at("brownian_velocity"), "brownian_velocity");
+        ReadNNRequiredDouble(disc.at("brownian_velocity"), "brownian_velocity");
 
     SPDLOG_DEBUG("Disc centered at {}: radius {}, h = {}, m = {}", center, radius, spacing, mass);
 
-    pd.center = center;
-    pd.radius = radius;
-    pd.height = height;
-    pd.spacing = spacing;
-    pd.mass = mass;
-    pd.initial_velocity = initial_velocity;
-    pd.brownian_velocity = brownian_velocity;
-
-    return pd;
+    return ParticleDisc{
+        center, radius, height, spacing, mass, initial_velocity, brownian_velocity, dimensionality};
 }
 
 }  // namespace
 
-GeneratorVector JsonReader::InitializeGenerators(const Json &value) {
+GeneratorVector JsonReader::InitializeGenerators(const Json &value, std::size_t dimensionality) {
     GeneratorVector generators;
 
     if (value.contains("cuboids")) {
@@ -215,7 +224,8 @@ GeneratorVector JsonReader::InitializeGenerators(const Json &value) {
         SPDLOG_DEBUG("Reading {} cuboids from {}", cuboids.size(), file_path_);
 
         for (const auto &cuboid : cuboids) {
-            generators.push_back(std::make_unique<ParticleCuboid>(ParseCuboid(cuboid)));
+            generators.push_back(
+                std::make_unique<ParticleCuboid>(ParseCuboid(cuboid, dimensionality)));
         }
     }
 
@@ -228,7 +238,7 @@ GeneratorVector JsonReader::InitializeGenerators(const Json &value) {
         SPDLOG_DEBUG("Reading {} discs from {}", discs.size(), file_path_);
 
         for (const auto &disc : discs) {
-            generators.push_back(std::make_unique<ParticleDisc>(ParseDisc(disc)));
+            generators.push_back(std::make_unique<ParticleDisc>(ParseDisc(disc, dimensionality)));
         }
     }
 
@@ -247,9 +257,6 @@ SimulationSpec JsonReader::Read(SimulationSettings user_defined) {
         throw std::invalid_argument("Unsupported JSON config version");
     }
 
-    // initialize generators for each molecule
-    auto generators = InitializeGenerators(config);
-
     // read domain boundary behavior
     const auto behaviors =
         ReadBoundaryConditions(config.at("boundary_conditions"), "boundary_conditions");
@@ -258,11 +265,16 @@ SimulationSpec JsonReader::Read(SimulationSettings user_defined) {
     const Vec3 min_bounds = ReadVec3(config.at("bounds_minimum"), "bounds_minimum");
     const Vec3 max_bounds = ReadVec3(config.at("bounds_maximum"), "bounds_maximum");
 
+    // determine whether the simulation takes place on a 2d plain
+    const size_t dimensionality = (min_bounds[2] == max_bounds[2]) ? 2 : 3;
+
+    // initialize generators for each molecule
+    auto generators = InitializeGenerators(config, dimensionality);
+
     // read cutoff
     const double cutoff = ReadPositiveRequiredDouble(config.at("cutoff"), "cutoff");
 
     // read simulation run configuration settings
-
     const double start =
         config.contains("start")
             ? ReadNNDoubleAgainstDefault(config.at("start"), "start", user_defined.start_time)
@@ -277,15 +289,13 @@ SimulationSpec JsonReader::Read(SimulationSettings user_defined) {
         config.contains("delta_t")
             ? ReadNNDoubleAgainstDefault(config.at("delta_t"), "delta_t", user_defined.delta_t)
             : user_defined.delta_t;
-    if (delta_t > end - start) {
+    if (delta_t <= 0 || delta_t > end - start) {
         throw std::invalid_argument("'delta_t' must be less than the duration of the simulation");
     }
 
-    SimulationSettings ss = SimulationSettings(start, end, delta_t);
-    DomainSettings ds = DomainSettings(min_bounds, max_bounds, cutoff, behaviors);
-    SimulationSpec spec = SimulationSpec(ss, ds, std::move(generators));
-
-    return spec;
+    return SimulationSpec{SimulationSettings{start, end, delta_t},
+                          DomainSettings{min_bounds, max_bounds, cutoff, behaviors},
+                          std::move(generators)};
 }
 
 }  // namespace file_reader

@@ -1,5 +1,7 @@
 #pragma once
 
+#include <optional>
+
 #include "ParticleGenerator.h"
 #include "utils/BoundaryFace.h"
 #include "utils/Vec3.h"
@@ -11,8 +13,8 @@
  * the cutoff value for the simulation, and the boundary condition of each face
  */
 struct DomainSettings {
-    Vec3 min{0, 0, 0};
-    Vec3 max{100, 100, 100};
+    Vec3 min;
+    Vec3 max;
     double cutoff{3.0};
     std::array<BoundaryCondition, 6> boundary_conditions{BoundaryCondition::kOutflow};
 };
