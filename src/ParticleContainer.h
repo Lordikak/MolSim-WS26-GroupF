@@ -230,6 +230,39 @@ class CellGrid {
 
         return strips;
     }
+
+    struct FaceStrips {
+        Index base;          ///< Index of first cell
+        Index outer_count;   ///< Number of outer strips
+        Index outer_stride;  ///< Linear cell stride between outer steps
+        Index strip_len;     ///< Contiguous cells per strip
+        Index inner_count = 1;   ///< Number of inner strips
+        Index inner_stride = 0;  ///< Linear cell stride between inner steps
+
+        [[nodiscard]] std::pair<Index, Index> StripRange(const Index outer, const Index inner) const {
+            const Index first = base + outer * outer_stride + inner * inner_stride;
+            return {first, first + strip_len};
+        }
+    };
+
+    [[nodiscard]] FaceStrips GetFaceStrips(const boundary::Face face) const {
+        const auto [nx, ny, nz] = count_;
+        const Index xi = nx - 2;
+        const Index yi = ny - 2;
+        const Index zi = nz - 2;
+
+        CellCoords origin{1, 1, 1};
+        if (face.IsMax()) {
+            origin[face.Axis()] = count_[face.Axis()] - 2;
+        }
+        const Index base = LinearIndex(origin);
+
+        switch (face.Axis()) {
+            case 0 : return {base, zi, nx * ny, 1, yi, nx};
+            case 1:   return {base, zi, nx * ny, xi};
+            default:  return {base, yi, nx, xi};
+        }
+    }
 };
 
 /**
@@ -392,6 +425,22 @@ class ParticleContainer {
             for (std::int64_t i = 0; i < n; ++i) {
                 const auto &[first, last, face] = axis_strips[static_cast<std::size_t>(i)];
                 GhostParticleBoundaryForce(kernel, start(first), end(last), face);
+            }
+        }
+    }
+
+    template <PairKernel Kernel>
+    void ApplyBoundaryForces2(Kernel kernel) {
+        for (const auto face : boundary::kAllFaces) {
+            if (grid_.Boundaries().For(face) != boundary::Condition::kReflecting) continue;
+
+            const auto strips = grid_.GetFaceStrips(face);
+#pragma omp parallel for collapse(2) schedule(dynamic)
+            for (Index o = 0;  o < strips.outer_count; ++o) {
+                for (Index i = 0; i < strips.inner_count; ++i) {
+                    auto [start, end] = strips.StripRange(o,i);
+                    GhostParticleBoundaryForce(kernel, cell_start_[start], cell_start_[end], face);
+                }
             }
         }
     }
