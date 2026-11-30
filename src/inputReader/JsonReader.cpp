@@ -313,7 +313,7 @@ SimulationSpec JsonReader::Read(const SimulationSettings user_defined) {
     }
 
     return SimulationSpec{SimulationSettings{start, end, delta_t},
-                          DomainSettings{min_bounds, max_bounds, cutoff, behaviors},
+                          DomainSettings{min_bounds, max_bounds, cutoff, {behaviors}},
                           std::move(generators)};
 }
 
