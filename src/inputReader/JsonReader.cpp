@@ -134,8 +134,8 @@ boundary::Condition ConvertFromScalar(const Json &value, const std::string &fiel
     }
 }
 
-std::array<boundary::Condition, 6> ReadBoundaryConditions(const Json &value,
-                                                          const std::string &field_name) {
+boundary::FaceBoundaryConfiguration ReadBoundaryConditions(const Json &value,
+                                                           const std::string &field_name) {
     constexpr std::array<std::string_view, 6> kBoundaryKeys = {"min_x", "max_x", "min_y",
                                                                "max_y", "min_z", "max_z"};
 
@@ -163,7 +163,7 @@ std::array<boundary::Condition, 6> ReadBoundaryConditions(const Json &value,
         result[i] = ConvertFromScalar(node, field_name + "." + key);
     }
 
-    return result;
+    return {result};
 }
 
 ParticleCuboid ParseCuboid(const Json &cuboid) {
@@ -313,7 +313,7 @@ SimulationSpec JsonReader::Read(const SimulationSettings user_defined) {
     }
 
     return SimulationSpec{SimulationSettings{start, end, delta_t},
-                          DomainSettings{min_bounds, max_bounds, cutoff, {behaviors}},
+                          DomainSettings{min_bounds, max_bounds, cutoff, behaviors},
                           std::move(generators)};
 }
 

@@ -139,8 +139,8 @@ boundary::Condition ConvertFromScalar(const YAML::Node &value, const std::string
     }
 }
 
-std::array<boundary::Condition, 6> ReadBoundaryConditions(const YAML::Node &value,
-                                                          const std::string &field_name) {
+boundary::FaceBoundaryConfiguration ReadBoundaryConditions(const YAML::Node &value,
+                                                           const std::string &field_name) {
     constexpr std::array<std::string_view, 6> kBoundaryKeys = {"min_x", "max_x", "min_y",
                                                                "max_y", "min_z", "max_z"};
 
@@ -167,7 +167,7 @@ std::array<boundary::Condition, 6> ReadBoundaryConditions(const YAML::Node &valu
         result[i] = ConvertFromScalar(node, field_name + "." + key);
     }
 
-    return result;
+    return {result};
 }
 
 ParticleCuboid ParseCuboid(const YAML::Node &cuboid) {
@@ -310,7 +310,7 @@ SimulationSpec YamlReader::Read(const SimulationSettings user_defined) {
     }
 
     return SimulationSpec{SimulationSettings{start, end, delta_t},
-                          DomainSettings{min_bounds, max_bounds, cutoff, {behaviors}},
+                          DomainSettings{min_bounds, max_bounds, cutoff, behaviors},
                           std::move(generators)};
 }
 }  // namespace file_reader
