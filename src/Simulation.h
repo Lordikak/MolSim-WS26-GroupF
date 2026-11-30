@@ -53,7 +53,7 @@ class Simulation {
           kernel_(std::move(kernel)) {
         auto cb = [&](const ParticleData &particle) { particles_.add(particle); };
         for (auto &gen : spec.generators) {
-            gen->ForEach(cb);
+            std::visit([&](const auto &g) { g.ForEach(cb); }, gen);
         }
     }
 

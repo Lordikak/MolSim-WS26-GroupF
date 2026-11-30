@@ -2,19 +2,11 @@
 
 #include <functional>
 #include <memory>
+#include <variant>
 
 #include "utils/MaxwellBoltzmannDistribution.h"
 #include "utils/ParticleData.h"
 #include "utils/Vec3.h"
-
-class ParticleGenerator {
-   public:
-    virtual ~ParticleGenerator() = default;
-    virtual void ForEach(const std::function<void(const ParticleData &)> &call_back) const = 0;
-};
-
-using GeneratorVector = std::vector<std::unique_ptr<ParticleGenerator>>;
-
 /**
  * @brief initialize a molecule cuboid
  *
@@ -23,7 +15,7 @@ using GeneratorVector = std::vector<std::unique_ptr<ParticleGenerator>>;
  *
  * overloads an iterator with callback for particle initialization
  */
-class ParticleCuboid final : public ParticleGenerator {
+class ParticleCuboid final {
    private:
     Vec3 min_;
     std::array<std::size_t, 3> particle_counts_;
@@ -51,7 +43,7 @@ class ParticleCuboid final : public ParticleGenerator {
         brownian_v_dimensionality_ = dimensionality;
     }
 
-    void ForEach(const std::function<void(const ParticleData &)> &call_back) const override {
+    void ForEach(const std::function<void(const ParticleData &)> &call_back) const {
         for (std::size_t i = 0; i < particle_counts_[0]; ++i) {
             for (std::size_t j = 0; j < particle_counts_[1]; ++j) {
                 for (std::size_t k = 0; k < particle_counts_[2]; ++k) {
@@ -78,7 +70,7 @@ class ParticleCuboid final : public ParticleGenerator {
  * as well as the velocity of the whole cylinder and the spacing between and mass of each particle
  * contains the mean value of the brownian velocity
  */
-class ParticleDisc final : public ParticleGenerator {
+class ParticleDisc final {
    private:
     Vec3 center_;
     std::size_t radius_;
@@ -108,7 +100,7 @@ class ParticleDisc final : public ParticleGenerator {
         brownian_v_dimensionality_ = dimensionality;
     }
 
-    void ForEach(const std::function<void(const ParticleData &)> &call_back) const override {
+    void ForEach(const std::function<void(const ParticleData &)> &call_back) const {
         // calculate and save the radius squared distance
         const int r = static_cast<int>(radius_);
         const int r2 = r * r;
@@ -142,14 +134,17 @@ class ParticleDisc final : public ParticleGenerator {
  *
  * generates a single particle with a position, velocity, and mass
  */
-class ParticleSingleton final : public ParticleGenerator {
+class ParticleSingleton final {
    private:
     ParticleData pd_;
 
    public:
     explicit ParticleSingleton(const ParticleData &pd) : pd_(pd) {}
 
-    void ForEach(const std::function<void(const ParticleData &)> &call_back) const override {
+    void ForEach(const std::function<void(const ParticleData &)> &call_back) const {
         call_back(pd_);
     }
 };
+
+using ParticleGenerator = std::variant<ParticleCuboid, ParticleDisc, ParticleSingleton>;
+using GeneratorVector = std::vector<ParticleGenerator>;

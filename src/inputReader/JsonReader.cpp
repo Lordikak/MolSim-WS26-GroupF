@@ -248,7 +248,7 @@ GeneratorVector JsonReader::InitializeGenerators(const Json &value) {
         SPDLOG_DEBUG("Reading {} cuboids from {}", cuboids.size(), file_path_);
 
         for (const auto &cuboid : cuboids) {
-            generators.push_back(std::make_unique<ParticleCuboid>(ParseCuboid(cuboid)));
+            generators.emplace_back(ParseCuboid(cuboid));
         }
     }
 
@@ -261,7 +261,7 @@ GeneratorVector JsonReader::InitializeGenerators(const Json &value) {
         SPDLOG_DEBUG("Reading {} discs from {}", discs.size(), file_path_);
 
         for (const auto &disc : discs) {
-            generators.push_back(std::make_unique<ParticleDisc>(ParseDisc(disc)));
+            generators.emplace_back(ParseDisc(disc));
         }
     }
 

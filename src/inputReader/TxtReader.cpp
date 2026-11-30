@@ -11,7 +11,6 @@
 
 #include <cstdlib>
 #include <fstream>
-#include <memory>
 #include <sstream>
 #include <string>
 
@@ -56,8 +55,7 @@ SimulationSpec TxtReader::Read(SimulationSettings user_defined) {
             }
             datastream >> m;
 
-            generators.push_back(
-                std::make_unique<ParticleSingleton>(ParticleSingleton{ParticleData{x, v, m}}));
+            generators.emplace_back(ParticleSingleton{ParticleData{x, v, m}});
 
             getline(input_file, tmp_string);
             SPDLOG_TRACE("Read line: {}", tmp_string);
