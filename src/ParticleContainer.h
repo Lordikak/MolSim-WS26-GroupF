@@ -11,7 +11,9 @@
 #include <type_traits>
 #include <vector>
 
+#include "utils/BoundaryFace.h"
 #include "utils/Index.h"
+#include "utils/ParticleData.h"
 #include "utils/Vec3.h"
 
 /**
@@ -309,6 +311,7 @@ class ParticleContainer {
    public:
     ParticleContainer() = default;
     explicit ParticleContainer(CellGrid grid) : grid_(std::move(grid)) {}
+    explicit ParticleContainer(Vec3 min, Vec3 max, double cutoff) : grid_(min, max, cutoff) {}
 
     /// @name Iteration
     /// @{
@@ -322,6 +325,11 @@ class ParticleContainer {
     /// @return Read only Iterator past the last particle
     [[nodiscard]] ParticleIterator<const ParticleContainer> end() const { return {*this, size()}; }
     /// @}
+
+    /**
+     * @brief wrapper method for the standard add. Extended to use the ParticleData struct
+     */
+    void add(const ParticleData pd) { add(pd.position, pd.velocity, pd.mass); }
 
     /**
      * @brief Appends a single particle
@@ -480,7 +488,7 @@ class ParticleContainer {
      * Kinetic energy is calculated for each particle, while Potential energy is calculated only
      * once per unordered pair
      *
-     * @param kernel Adds the potential between @p p_i and @p p_j to the accumulator @p energy
+     * @param kernel Adds the potential between @p p_i and @p p_j
      * @return The total potential energy
      */
     template <class Kernel>

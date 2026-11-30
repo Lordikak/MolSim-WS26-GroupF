@@ -34,7 +34,7 @@ TEST(SimulationTest, EnergyConserved) {
     LennardJones lj{};
     const double original_energy = particles.CalculateEnergy(lj);
 
-    simulation::Simulation sim{std::move(particles), {0, kEndTime, kDeltaT, {0, 0, 0}}};
+    simulation::Simulation sim{std::move(particles), {0, kEndTime, kDeltaT}, lj};
 
     const auto post_iter = [&lj, original_energy](const ParticleContainer &p, const int iteration,
                                                   const double /*time*/) {
@@ -74,12 +74,14 @@ TEST(SimulationTest, MomentumConserved) {
 
     Vec3 original_momentum = {0.0, 0.0, 0.0};
 
+    LennardJones lj{};
+
     // caculate original net linear momentum
     for (auto p : particles) {
         original_momentum = original_momentum + p.m() * p.v();
     }
 
-    simulation::Simulation sim{std::move(particles), {0, kEndTime, kDeltaT, {0, 0, 0}}};
+    simulation::Simulation sim{std::move(particles), {0, kEndTime, kDeltaT}, lj};
 
     const auto post_iter = [original_momentum](const ParticleContainer &pc, const int iteration,
                                                const double /*time*/) {

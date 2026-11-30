@@ -4,21 +4,10 @@
 
 #include "LennardJones.h"
 #include "ParticleContainer.h"
+#include "SimulationSpec.h"
 #include "spdlog/spdlog.h"
 
 namespace simulation {
-/**
- * @brief configuration parameters for a simulation run
- *
- * contains positive arguments start time, end time, delta t and gravity
- */
-struct SimulationSettings {
-    double start_time;
-    double end_time;
-    double delta_t;
-
-    Vec3 gravity{0, 0, 0};
-};
 
 namespace detail {
 inline void CalculateX(ParticleContainer &particles, const double delta_t) {
@@ -56,9 +45,21 @@ class Simulation {
     void CalculateF();
 
    public:
-    Simulation(ParticleContainer container, const SimulationSettings &settings, Kernel kernel = {})
-        : particles_(std::move(container)), settings_(settings), kernel_(std::move(kernel)) {}
+    explicit Simulation(SimulationSpec spec, Kernel kernel = {})
+        : particles_{spec.domain ? ParticleContainer{spec.domain->min, spec.domain->max,
+                                                     spec.domain->cutoff}
+                                 : ParticleContainer{}},
+          settings_(spec.settings),
+          kernel_(std::move(kernel)) {
+        auto cb = [&](const ParticleData &particle) { particles_.add(particle); };
+        for (auto &gen : spec.generators) {
+            std::visit([&](const auto &g) { g.ForEach(cb); }, gen);
+        }
+    }
 
+    explicit Simulation(ParticleContainer pc, const SimulationSettings &settings,
+                        Kernel kernel = {})
+        : particles_{std::move(pc)}, settings_(settings), kernel_(std::move(kernel)) {}
     /**
      * @brief Calculates each iteration of a simulation run
      *
@@ -104,6 +105,10 @@ template <PairKernel Kernel>
 void Simulation<Kernel>::Run(
     const std::function<void(const ParticleContainer &, int, double)> &post_iteration) {
     const int iteration_count = IterationCount();
+
+    if (particles_.size() == 0) {
+        SPDLOG_WARN("No particles to simulate");
+    }
 
     SPDLOG_DEBUG("Starting simulation: t = {} .. {}, dt = {}, {} iterations, {} particles",
                  settings_.start_time, settings_.end_time, settings_.delta_t, iteration_count,
