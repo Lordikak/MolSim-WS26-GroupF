@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cmath>
 #include <limits>
 
 #include "utils/ArrayUtils.h"
@@ -13,7 +14,7 @@ struct LennardJones {
     double sigma = 1.0;    ///< Distance where the potential is 0
     double r_cutoff = std::numeric_limits<double>::infinity();
 
-    double r_equilibium = std::pow(2., 1. / 6.) * sigma;
+    double r_equilibrium = std::pow(2., 1. / 6.) * sigma;
 
     /**
      * @brief Computes the Lennard-Jones force from the displacement between two positions.
@@ -25,8 +26,8 @@ struct LennardJones {
      * @param r_cutoff_l Interaction cutoff distance
      * @return Force vector, or a zero vector when the particles are outside the cutoff
      */
-    Vec3 Force(Vec3 pos_i, Vec3 pos_j, double r_cutoff_l) const {
-        const Vec3 delta_x = pos_i - pos_j;
+    Vec3 Force(const Vec3 &pos_i, const Vec3 &pos_j, const double r_cutoff_l) const {
+        const Vec3 delta_x = pos_j - pos_i;
         const double r2 = ArrayUtils::L2NormSquared(delta_x);
         const double inv_r2 = 1.0 / r2;
         const double s2 = sigma * sigma * inv_r2;
@@ -45,7 +46,7 @@ struct LennardJones {
      * @param p_j Particle exerting the force
      * @return Force vector on @p p_i by @p p_j
      */
-    Vec3 operator()(auto p_i, auto p_j) const { return Force(p_j.x(), p_i.x(), r_cutoff); }
+    Vec3 operator()(auto p_i, auto p_j) const { return Force(p_i.x(), p_j.x(), r_cutoff); }
 
     // TODO think about tests
     /**

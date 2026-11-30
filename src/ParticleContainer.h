@@ -519,16 +519,16 @@ class ParticleContainer {
 
 // Find the mirrored ghost position, then calculate its repulsive force.
 template <PairKernel Kernel>
-Vec3 ParticleContainer::GhostForce(Kernel kernel, auto p_i, boundary::Face face) {
+Vec3 ParticleContainer::GhostForce(Kernel kernel, auto p_i, const boundary::Face face) {
     const Vec3 position = p_i.x();
     const Vec3 ghost_x = GhostParticlePosition(position, face);
-    return kernel.Force(position, ghost_x, kernel.r_equilibium);
+    return kernel.Force(position, ghost_x, kernel.r_equilibrium);
 }
 
 // Applies the kernel force to each particle in the specified range.
 template <PairKernel Kernel>
-void ParticleContainer::GhostParticleBoundaryForce(Kernel kernel, Index a_start, Index a_end,
-                                                   boundary::Face face) {
+void ParticleContainer::GhostParticleBoundaryForce(Kernel kernel, const Index a_start,
+                                                   const Index a_end, boundary::Face face) {
     for (Index i = a_start; i < a_end; ++i) {
         const ParticleRef<const ParticleContainer> p_i(*this, i);
         const Vec3 f_i = GhostForce(kernel, p_i, face);
