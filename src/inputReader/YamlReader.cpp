@@ -308,8 +308,11 @@ SimulationSpec YamlReader::Read(const SimulationSettings user_defined) {
         throw std::invalid_argument(
             "'delta_t' must be a positive double <= the duration of the simulation");
     }
+    const Vec3 gravity = (config["gravity"] && !config["gravity"].IsNull())
+                             ? ReadVec3(config["gravity"], "gravity")
+                             : user_defined.gravity;
 
-    return SimulationSpec{SimulationSettings{start, end, delta_t},
+    return SimulationSpec{SimulationSettings{start, end, delta_t, gravity},
                           DomainSettings{min_bounds, max_bounds, cutoff, behaviors},
                           std::move(generators)};
 }

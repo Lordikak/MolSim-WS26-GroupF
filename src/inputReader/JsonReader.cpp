@@ -312,7 +312,10 @@ SimulationSpec JsonReader::Read(const SimulationSettings user_defined) {
         throw std::invalid_argument("'delta_t' must be <= the duration of the simulation");
     }
 
-    return SimulationSpec{SimulationSettings{start, end, delta_t},
+    const Vec3 gravity = config.contains("gravity") ? ReadVec3(config.at("gravity"), "gravity")
+                                                    : user_defined.gravity;
+
+    return SimulationSpec{SimulationSettings{start, end, delta_t, gravity},
                           DomainSettings{min_bounds, max_bounds, cutoff, behaviors},
                           std::move(generators)};
 }
