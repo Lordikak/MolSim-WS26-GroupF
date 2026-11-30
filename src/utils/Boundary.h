@@ -17,7 +17,8 @@ struct Face {
     constexpr bool operator==(const Face &) const = default;
 };
 
-constexpr std::array<Face, 6> kAllFaces{ Face::kXMin, Face::kXMax, Face::kYMin, Face::kYMax, Face::kZMin, Face::kZMax };
+constexpr std::array<Face, 6> kAllFaces{Face::kXMin, Face::kXMax, Face::kYMin,
+                                        Face::kYMax, Face::kZMin, Face::kZMax};
 
 enum class Condition : std::uint8_t { kOutflow, kReflecting };
 struct FaceBoundaryConfiguration {

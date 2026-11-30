@@ -125,13 +125,3 @@ void ParticleContainer::reserve(const std::size_t n) {
     m_.reserve(n);
     type_.reserve(n);
 }
-
-// Mirror a particle's position across the selected domain face.
-Vec3 ParticleContainer::GhostParticlePosition(const Vec3 &position,
-                                              const boundary::Face face) const {
-    const std::size_t axis = face.Axis();
-    const double wall = face.IsMax() ? grid_.DomainMax()[axis] : grid_.DomainMin()[axis];
-    Vec3 ghost_position = position;
-    ghost_position[axis] = 2 * wall - position[axis];
-    return ghost_position;
-}

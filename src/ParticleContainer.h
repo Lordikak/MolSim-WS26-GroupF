@@ -1,5 +1,4 @@
 #pragma once
-#include <omp.h>
 
 #include <algorithm>
 #include <array>
@@ -136,7 +135,6 @@ constexpr auto kF64Inf = std::numeric_limits<double>::infinity();
 
 using CellCoords = std::array<Index, 3>;
 using CellOffset = std::array<std::int32_t, 3>;
-using CellStrip = std::tuple<CellCoords, CellCoords, boundary::Face>;
 
 inline CellCoords operator+(const CellCoords &c, const CellOffset &o) {
     return {static_cast<Index>(static_cast<std::int32_t>(c[0]) + o[0]),
@@ -176,70 +174,16 @@ class CellGrid {
         return boundaries_;
     }
 
-    /// @brief Returns x-directed boundary strips grouped by face-normal axis.
-    /// @details The result contains three lists, ordered X, Y, Z. Each list contains
-    ///          strips for the reflecting faces normal to that axis. Opposing faces
-    ///          on an axis share a list; strips for different axes are separate so
-    ///          they can be processed sequentially to avoid concurrent force updates
-    ///          at shared edges and corners. Y- and Z-facing strips run along X;
-    ///          X-facing strips contain one cell. Halo cells are excluded.
-    /// @return Three lists of boundary strips, grouped by X, Y, and Z face-normal axis.
-    [[nodiscard]] std::vector<std::vector<CellStrip>> EdgeStripsAlongX() const {
-        std::vector<std::vector<CellStrip>> strips(3);
-
-        const Index x_min = 1;
-        const Index x_max = count_[0] - 2;
-        const Index y_min = 1;
-        const Index y_max = count_[1] - 2;
-        const Index z_min = 1;
-        const Index z_max = count_[2] - 2;
-
-        const auto add_if_reflecting = [&strips, this](
-                                           const std::size_t axis, const CellCoords &first,
-                                           const CellCoords &last, boundary::Face face) {
-            if (boundaries_.For(face) == boundary::Condition::kReflecting) {
-                strips[axis].emplace_back(first, last, face);
-            }
-        };
-
-        // Y-facing surfaces: x-directed strips, one for each z coordinate.
-        for (Index z = z_min; z <= z_max; ++z) {
-            add_if_reflecting(1, CellCoords{x_min, y_min, z}, CellCoords{x_max, y_min, z},
-                              boundary::Face::kYMin);
-            add_if_reflecting(1, CellCoords{x_min, y_max, z}, CellCoords{x_max, y_max, z},
-                              boundary::Face::kYMax);
-        }
-
-        // Z-facing surfaces: x-directed strips, one for each y coordinate.
-        for (Index y = y_min; y <= y_max; ++y) {
-            add_if_reflecting(2, CellCoords{x_min, y, z_min}, CellCoords{x_max, y, z_min},
-                              boundary::Face::kZMin);
-            add_if_reflecting(2, CellCoords{x_min, y, z_max}, CellCoords{x_max, y, z_max},
-                              boundary::Face::kZMax);
-        }
-
-        // X-facing surfaces: each cell is a single-cell strip.
-        for (Index z = z_min; z <= z_max; ++z) {
-            for (Index y = y_min; y <= y_max; ++y) {
-                add_if_reflecting(0, CellCoords{x_min, y, z}, CellCoords{x_min, y, z},
-                                  boundary::Face::kXMin);
-                add_if_reflecting(0, CellCoords{x_max, y, z}, CellCoords{x_max, y, z},
-                                  boundary::Face::kXMax);
-            }
-        }
-
-        return strips;
-    }
-
     struct FaceStrips {
-        Index base;          ///< Index of first cell
-        Index outer_count;   ///< Number of outer strips
-        Index outer_stride;  ///< Linear cell stride between outer steps
-        Index strip_len;     ///< Contiguous cells per strip
+        Index base;              ///< Index of first cell
+        Index outer_count;       ///< Number of outer strips
+        Index outer_stride;      ///< Linear cell stride between outer steps
+        Index strip_len;         ///< Contiguous cells per strip
         Index inner_count = 1;   ///< Number of inner strips
         Index inner_stride = 0;  ///< Linear cell stride between inner steps
 
-        [[nodiscard]] std::pair<Index, Index> StripRange(const Index outer, const Index inner) const {
+        [[nodiscard]] std::pair<Index, Index> StripRange(const Index outer,
+                                                         const Index inner) const {
             const Index first = base + outer * outer_stride + inner * inner_stride;
             return {first, first + strip_len};
         }
@@ -258,9 +202,12 @@ class CellGrid {
         const Index base = LinearIndex(origin);
 
         switch (face.Axis()) {
-            case 0 : return {base, zi, nx * ny, 1, yi, nx};
-            case 1:   return {base, zi, nx * ny, xi};
-            default:  return {base, yi, nx, xi};
+            case 0:
+                return {base, zi, nx * ny, 1, yi, nx};
+            case 1:
+                return {base, zi, nx * ny, xi};
+            default:
+                return {base, yi, nx, xi};
         }
     }
 };
@@ -302,9 +249,6 @@ class ParticleContainer {
     template <PairKernel Kernel>
     void PairsOfCell(Kernel kernel, CellCoords c);
 
-    Vec3 GhostParticlePosition(const Vec3 &position, const boundary::Face face) const;
-    template <PairKernel Kernel>
-    Vec3 GhostForce(Kernel kernel, auto p_i, boundary::Face face);
     template <PairKernel Kernel>
     void GhostParticleBoundaryForce(Kernel kernel, Index a_start, Index a_end, boundary::Face face);
 
@@ -417,28 +361,14 @@ class ParticleContainer {
      */
     template <PairKernel Kernel>
     void ApplyBoundaryForces(Kernel kernel) {
-        for (const auto &axis_strips : grid_.EdgeStripsAlongX()) {
-            const auto n = static_cast<std::int64_t>(axis_strips.size());
-
-#pragma omp parallel for schedule(dynamic)
-            // OpenMP: indexed loop are more portable
-            for (std::int64_t i = 0; i < n; ++i) {
-                const auto &[first, last, face] = axis_strips[static_cast<std::size_t>(i)];
-                GhostParticleBoundaryForce(kernel, start(first), end(last), face);
-            }
-        }
-    }
-
-    template <PairKernel Kernel>
-    void ApplyBoundaryForces2(Kernel kernel) {
         for (const auto face : boundary::kAllFaces) {
             if (grid_.Boundaries().For(face) != boundary::Condition::kReflecting) continue;
 
             const auto strips = grid_.GetFaceStrips(face);
 #pragma omp parallel for collapse(2) schedule(dynamic)
-            for (Index o = 0;  o < strips.outer_count; ++o) {
+            for (Index o = 0; o < strips.outer_count; ++o) {
                 for (Index i = 0; i < strips.inner_count; ++i) {
-                    auto [start, end] = strips.StripRange(o,i);
+                    auto [start, end] = strips.StripRange(o, i);
                     GhostParticleBoundaryForce(kernel, cell_start_[start], cell_start_[end], face);
                 }
             }
@@ -539,22 +469,19 @@ class ParticleContainer {
     }
 };
 
-// Find the mirrored ghost position, then calculate its repulsive force.
-template <PairKernel Kernel>
-Vec3 ParticleContainer::GhostForce(Kernel kernel, auto p_i, const boundary::Face face) {
-    const Vec3 position = p_i.x();
-    const Vec3 ghost_x = GhostParticlePosition(position, face);
-    return kernel.Force(position, ghost_x, kernel.r_equilibrium);
-}
-
 // Applies the kernel force to each particle in the specified range.
 template <PairKernel Kernel>
 void ParticleContainer::GhostParticleBoundaryForce(Kernel kernel, const Index a_start,
                                                    const Index a_end, boundary::Face face) {
+    const std::size_t axis = face.Axis();
+    const double wall = face.IsMax() ? grid_.DomainMax()[axis] : grid_.DomainMin()[axis];
+
+    INDEPENDENT_ITERATIONS
     for (Index i = a_start; i < a_end; ++i) {
-        const ParticleRef<const ParticleContainer> p_i(*this, i);
-        const Vec3 f_i = GhostForce(kernel, p_i, face);
-        f_.set(i, f_.get(i) + f_i);
+        const double axis_coord = x_.get(i, axis);
+        const Vec3 pos{axis_coord, 0.0, 0.0};
+        const Vec3 ghost{2.0 * wall - axis_coord, 0.0, 0.0};
+        f_.set(i, axis, f_.get(i, axis) + kernel.Force(pos, ghost, kernel.r_equilibrium)[0]);
     }
 }
 
