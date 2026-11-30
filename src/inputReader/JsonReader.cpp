@@ -6,7 +6,6 @@
 #include <nlohmann/json.hpp>
 
 #include "ParticleContainer.h"
-#include "utils/MaxwellBoltzmannDistribution.h"
 
 namespace file_reader {
 namespace {
@@ -119,7 +118,7 @@ double ReadNNDoubleAgainstDefault(const Json &value, const std::string &field_na
  * @param field_name the name of the parsed field
  * @return the appropriate enum representing the behavior of that boundary face
  */
-BoundaryCondition ConvertFromScalar(const Json &value, const std::string &field_name) {
+boundary::Condition ConvertFromScalar(const Json &value, const std::string &field_name) {
     if (!value.is_string()) {
         throw std::invalid_argument("'" + field_name + "' must be an appropriate string");
     }
@@ -127,20 +126,20 @@ BoundaryCondition ConvertFromScalar(const Json &value, const std::string &field_
     const auto cond = value.get<std::string>();
 
     if (cond == "outflow") {
-        return BoundaryCondition::kOutflow;
+        return boundary::Condition::kOutflow;
     } else if (cond == "reflecting") {
-        return BoundaryCondition::kReflecting;
+        return boundary::Condition::kReflecting;
     } else {
         throw std::invalid_argument("'" + field_name + "' must either be outflow or reflecting");
     }
 }
 
-std::array<BoundaryCondition, 6> ReadBoundaryConditions(const Json &value,
-                                                        const std::string &field_name) {
+std::array<boundary::Condition, 6> ReadBoundaryConditions(const Json &value,
+                                                          const std::string &field_name) {
     constexpr std::array<std::string_view, 6> kBoundaryKeys = {"min_x", "max_x", "min_y",
                                                                "max_y", "min_z", "max_z"};
 
-    std::array<BoundaryCondition, 6> result;
+    std::array<boundary::Condition, 6> result;
 
     // check for too many or too few boundaries
     if (value.size() != kBoundaryKeys.size()) {
@@ -268,7 +267,7 @@ GeneratorVector JsonReader::InitializeGenerators(const Json &value) {
     return generators;
 }
 
-SimulationSpec JsonReader::Read(SimulationSettings user_defined) {
+SimulationSpec JsonReader::Read(const SimulationSettings user_defined) {
     std::ifstream input_file(file_path_);
     if (!input_file) {
         throw std::invalid_argument("Could not open file: " + file_path_);

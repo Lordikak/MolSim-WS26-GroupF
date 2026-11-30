@@ -46,8 +46,9 @@ class Simulation {
 
    public:
     explicit Simulation(SimulationSpec spec, Kernel kernel = {})
-        : particles_{spec.domain ? ParticleContainer{spec.domain->min, spec.domain->max,
-                                                     spec.domain->cutoff}
+        : particles_{spec.domain ? ParticleContainer{CellGrid{spec.domain->min, spec.domain->max,
+                                                              spec.domain->cutoff,
+                                                              spec.domain->boundary_conditions}}
                                  : ParticleContainer{}},
           settings_(spec.settings),
           kernel_(std::move(kernel)) {

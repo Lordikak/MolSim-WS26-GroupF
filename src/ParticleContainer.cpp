@@ -9,8 +9,9 @@
 
 #include "utils/VectorUtils.h"
 
-CellGrid::CellGrid(Vec3 min, Vec3 max, const double r_cutoff)
-    : domain_min_(std::move(min)), domain_max_(std::move(max)) {
+CellGrid::CellGrid(Vec3 min, Vec3 max, const double r_cutoff,
+                   const boundary::FaceBoundaryConfiguration boundaries)
+    : domain_min_(std::move(min)), domain_max_(std::move(max)), boundaries_(boundaries) {
     if (!(r_cutoff > 0.0)) throw std::invalid_argument("r_cutoff must be > 0");
     const Vec3 size = domain_max_ - domain_min_;
     for (int d = 0; d < 3; d++) {
@@ -125,13 +126,11 @@ void ParticleContainer::reserve(const std::size_t n) {
     type_.reserve(n);
 }
 
-constexpr std::size_t Axis(const boundary::Face face) { return static_cast<std::size_t>(face) / 2; }
-constexpr bool IsMax(const boundary::Face face) { return static_cast<std::size_t>(face) % 2 == 1; }
-
 // Mirror a particle's position across the selected domain face.
-Vec3 ParticleContainer::GhostParticlePosition(const Vec3 &position, const boundary::Face face) {
-    const std::size_t axis = Axis(face);
-    const double wall = IsMax(face) ? grid_.DomainMax()[axis] : grid_.DomainMin()[axis];
+Vec3 ParticleContainer::GhostParticlePosition(const Vec3 &position,
+                                              const boundary::Face face) const {
+    const std::size_t axis = face.Axis();
+    const double wall = face.IsMax() ? grid_.DomainMax()[axis] : grid_.DomainMin()[axis];
     Vec3 ghost_position = position;
     ghost_position[axis] = 2 * wall - position[axis];
     return ghost_position;

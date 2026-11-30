@@ -18,7 +18,7 @@
 
 namespace file_reader {
 
-SimulationSpec TxtReader::Read(SimulationSettings user_defined) {
+SimulationSpec TxtReader::Read(const SimulationSettings user_defined) {
     if (std::ifstream input_file(file_path_); input_file.is_open()) {
         GeneratorVector generators;
         Vec3 x{};

@@ -1,0 +1,33 @@
+#pragma once
+
+#include <array>
+#include <cstddef>
+#include <cstdint>
+
+namespace boundary {
+struct Face {
+    enum Value : std::uint8_t { kXMin = 0, kXMax, kYMin, kYMax, kZMin, kZMax };
+
+    Value value;
+
+    constexpr Face(const Value v) : value(v) {}
+    [[nodiscard]] constexpr std::size_t Axis() const { return static_cast<std::size_t>(value) / 2; }
+    [[nodiscard]] constexpr bool IsMax() const { return static_cast<std::size_t>(value) % 2 == 1; }
+    [[nodiscard]] constexpr std::size_t Index() const { return value; }
+    constexpr bool operator==(const Face &) const = default;
+};
+
+enum class Condition : std::uint8_t { kOutflow, kReflecting };
+struct FaceBoundaryConfiguration {
+    std::array<Condition, 6> by_face{
+        Condition::kOutflow,  // kXMin
+        Condition::kOutflow,  // kXMax
+        Condition::kOutflow,  // kYMin
+        Condition::kOutflow,  // kYMax
+        Condition::kOutflow,  // kZMin
+        Condition::kOutflow   // kZMax
+    };
+
+    [[nodiscard]] Condition For(const Face face) const { return by_face[face.Index()]; }
+};
+}  // namespace boundary

@@ -11,7 +11,7 @@
 #include <type_traits>
 #include <vector>
 
-#include "utils/BoundaryFace.h"
+#include "utils/Boundary.h"
 #include "utils/Index.h"
 #include "utils/ParticleData.h"
 #include "utils/Vec3.h"
@@ -136,27 +136,7 @@ constexpr auto kF64Inf = std::numeric_limits<double>::infinity();
 
 using CellCoords = std::array<Index, 3>;
 using CellOffset = std::array<std::int32_t, 3>;
-namespace boundary {
-// TODO: Implement these (Currently everything is outflow) (Ghost particles for Reflecting needs to
-// be added)
-
-enum class Face : std::uint8_t { kXMin, kXMax, kYMin, kYMax, kZMin, kZMax };
-
-enum class Behavior : std::uint8_t { kOutflow, kReflecting };
-struct FaceBoundaryConfiguration {
-    std::array<Behavior, 6> by_face{
-        Behavior::kOutflow,  // kXMin
-        Behavior::kOutflow,  // kXMax
-        Behavior::kOutflow,  // kYMin
-        Behavior::kOutflow,  // kYMax
-        Behavior::kOutflow,  // kZMin
-        Behavior::kOutflow   // kZMax
-    };
-
-    [[nodiscard]] Behavior For(Face face) const { return by_face[static_cast<std::size_t>(face)]; }
-};
-using CellStrip = std::tuple<CellCoords, CellCoords, Face>;
-}  // namespace boundary
+using CellStrip = std::tuple<CellCoords, CellCoords, boundary::Face>;
 
 inline CellCoords operator+(const CellCoords &c, const CellOffset &o) {
     return {static_cast<Index>(static_cast<std::int32_t>(c[0]) + o[0]),
@@ -169,6 +149,7 @@ class CellGrid {
     std::array<Index, 3> count_;  // Includes halo
     Vec3 cell_size_, inv_cell_size_;
     Index cell_count_;
+    boundary::FaceBoundaryConfiguration boundaries_{};
 
    public:
     CellGrid()
@@ -178,7 +159,8 @@ class CellGrid {
           cell_size_{kF64Inf, kF64Inf, kF64Inf},
           inv_cell_size_{},
           cell_count_(27) {}
-    CellGrid(Vec3 min, Vec3 max, double r_cutoff);
+    CellGrid(Vec3 min, Vec3 max, double r_cutoff,
+             boundary::FaceBoundaryConfiguration boundaries = {});
     [[nodiscard]] CellCoords CellOf(const Vec3 &x) const;
     [[nodiscard]] Index LinearIndex(const CellCoords &c) const {
         return c[0] + count_[0] * (c[1] + count_[1] * c[2]);
@@ -190,6 +172,9 @@ class CellGrid {
     [[nodiscard]] std::array<Index, 3> const &Count() const { return count_; }
     [[nodiscard]] const Vec3 &DomainMin() const { return domain_min_; }
     [[nodiscard]] const Vec3 &DomainMax() const { return domain_max_; }
+    [[nodiscard]] const boundary::FaceBoundaryConfiguration &Boundaries() const {
+        return boundaries_;
+    }
 
     /// @brief Returns x-directed boundary strips grouped by face-normal axis.
     /// @details The result contains three lists, ordered X, Y, Z. Each list contains
@@ -198,11 +183,9 @@ class CellGrid {
     ///          they can be processed sequentially to avoid concurrent force updates
     ///          at shared edges and corners. Y- and Z-facing strips run along X;
     ///          X-facing strips contain one cell. Halo cells are excluded.
-    /// @param boundaries Boundary conditions used to select which faces to include.
     /// @return Three lists of boundary strips, grouped by X, Y, and Z face-normal axis.
-    [[nodiscard]] std::vector<std::vector<boundary::CellStrip>> EdgeStripsAlongX(
-        const boundary::FaceBoundaryConfiguration &boundaries) const {
-        std::vector<std::vector<boundary::CellStrip>> strips(3);
+    [[nodiscard]] std::vector<std::vector<CellStrip>> EdgeStripsAlongX() const {
+        std::vector<std::vector<CellStrip>> strips(3);
 
         const Index x_min = 1;
         const Index x_max = count_[0] - 2;
@@ -211,10 +194,10 @@ class CellGrid {
         const Index z_min = 1;
         const Index z_max = count_[2] - 2;
 
-        const auto add_if_reflecting = [&strips, &boundaries](
+        const auto add_if_reflecting = [&strips, this](
                                            const std::size_t axis, const CellCoords &first,
                                            const CellCoords &last, boundary::Face face) {
-            if (boundaries.For(face) == boundary::Behavior::kReflecting) {
+            if (boundaries_.For(face) == boundary::Condition::kReflecting) {
                 strips[axis].emplace_back(first, last, face);
             }
         };
@@ -271,15 +254,6 @@ class ParticleContainer {
     std::vector<Index> cell_start_;
     CellGrid grid_;
 
-    boundary::FaceBoundaryConfiguration face_boundary_configuration_{{
-        boundary::Behavior::kReflecting,  // kXMin
-        boundary::Behavior::kReflecting,  // kXMax
-        boundary::Behavior::kReflecting,  // kYMin
-        boundary::Behavior::kReflecting,  // kYMax
-        boundary::Behavior::kReflecting,  // kZMin
-        boundary::Behavior::kReflecting   // kZMax
-    }};
-
     std::vector<Index> cell_particle_count_;  // this is only here so it doesnt need to get reallocd
                                               // each force calc.
     std::vector<Index> keys_;                 // Also to keep as scratch vector
@@ -295,7 +269,7 @@ class ParticleContainer {
     template <PairKernel Kernel>
     void PairsOfCell(Kernel kernel, CellCoords c);
 
-    Vec3 GhostParticlePosition(const Vec3 &position, const boundary::Face face);
+    Vec3 GhostParticlePosition(const Vec3 &position, const boundary::Face face) const;
     template <PairKernel Kernel>
     Vec3 GhostForce(Kernel kernel, auto p_i, boundary::Face face);
     template <PairKernel Kernel>
@@ -311,7 +285,8 @@ class ParticleContainer {
    public:
     ParticleContainer() = default;
     explicit ParticleContainer(CellGrid grid) : grid_(std::move(grid)) {}
-    explicit ParticleContainer(Vec3 min, Vec3 max, double cutoff) : grid_(min, max, cutoff) {}
+    explicit ParticleContainer(const Vec3 &min, const Vec3 &max, const double cutoff)
+        : grid_(min, max, cutoff) {}
 
     /// @name Iteration
     /// @{
@@ -329,7 +304,7 @@ class ParticleContainer {
     /**
      * @brief wrapper method for the standard add. Extended to use the ParticleData struct
      */
-    void add(const ParticleData pd) { add(pd.position, pd.velocity, pd.mass); }
+    void add(const ParticleData &pd) { add(pd.position, pd.velocity, pd.mass); }
 
     /**
      * @brief Appends a single particle
@@ -409,9 +384,7 @@ class ParticleContainer {
      */
     template <PairKernel Kernel>
     void ApplyBoundaryForces(Kernel kernel) {
-        const auto strips_by_axis = grid_.EdgeStripsAlongX(face_boundary_configuration_);
-
-        for (const auto &axis_strips : strips_by_axis) {
+        for (const auto &axis_strips : grid_.EdgeStripsAlongX()) {
             const auto n = static_cast<std::int64_t>(axis_strips.size());
 
 #pragma omp parallel for schedule(dynamic)
