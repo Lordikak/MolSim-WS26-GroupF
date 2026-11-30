@@ -18,8 +18,9 @@
 
 namespace file_reader {
 
-void TxtReader::Read(ParticleContainer &particles) {
+SimulationSpec TxtReader::Read(SimulationSettings user_defined) {
     if (std::ifstream input_file(file_path_); input_file.is_open()) {
+        GeneratorVector generators;
         Vec3 x{};
         Vec3 v{};
         double m;
@@ -53,11 +54,14 @@ void TxtReader::Read(ParticleContainer &particles) {
                 throw std::runtime_error(fmt::format("unexpected end of file in line {}", i));
             }
             datastream >> m;
-            particles.add(x, v, m);
+
+            generators.emplace_back(ParticleSingleton{ParticleData{x, v, m}});
 
             getline(input_file, tmp_string);
             SPDLOG_TRACE("Read line: {}", tmp_string);
         }
+
+        return SimulationSpec{user_defined, std::nullopt, std::move(generators)};
     } else {
         throw std::runtime_error(fmt::format("Error: could not open file {}", file_path_));
     }

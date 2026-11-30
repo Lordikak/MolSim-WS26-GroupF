@@ -7,7 +7,8 @@
       "spacing" : 1.1225,
       "mass" : 1.0,
       "initial_velocity" : [ 0.0, 0.0, 0.0 ],
-      "average_velocity": 0.1
+      "brownian_velocity": 0.1,
+      "brownian_dimensionality": 2
     },
     {
       "origin" : [ 70, 60, 0.0 ],
@@ -15,7 +16,20 @@
       "spacing" : 1.1225,
       "mass" : 1.0,
       "initial_velocity" : [ 0.0, -10, 0.0 ],
-      "average_velocity": 0.1
+      "brownian_velocity": 0.1,
+      "brownian_dimensionality": 2
     }
-  ]
+  ],
+  "bounds_minimum" : [0.0, 0.0, -1.0],
+  "bounds_maximum" : [500.0, 500.0, 1.0],
+  "cutoff" : 3.0,
+  "boundary_conditions" :
+    {
+      "min_x" : "outflow",
+      "max_x" : "outflow",
+      "min_y" : "outflow",
+      "max_y" : "outflow",
+      "min_z" : "outflow",
+      "max_z" : "outflow"
+    }
 }

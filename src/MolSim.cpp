@@ -7,6 +7,7 @@
 #include <string>
 
 #include "Simulation.h"
+#include "SimulationSpec.h"
 #include "inputReader/FileReader.h"
 #include "outputWriter/OutputWriter.h"
 #include "utils/Logging.h"
@@ -14,9 +15,9 @@
 
 int main(int argc, char *argsv[]) {
     // Set by CLI11
-    double delta_t;
-    double end_time;
-    double start_time;
+    std::optional<double> delta_t;
+    std::optional<double> end_time;
+    std::optional<double> start_time;
 
     std::string file_path;
 
@@ -37,6 +38,8 @@ int main(int argc, char *argsv[]) {
 
     std::vector<std::unique_ptr<output_writer::OutputWriter>> writers;
 
+    constexpr SimulationSettings kDefaultSettings{0.0, 1000.0, 0.014};
+
     // parse command line inputs with CLI 11
     CLI::App app("MD simulation");
 
@@ -44,10 +47,12 @@ int main(int argc, char *argsv[]) {
     app.add_option("file", file_path, "Input File")->required()->check(CLI::ExistingFile);
 
     app.add_option("--dt", delta_t, "Time step per iteration")
-        ->default_val(0.014)
+        ->default_str(fmt::format("{}", kDefaultSettings.delta_t))
         ->check(CLI::PositiveNumber);
-    app.add_option("--end", end_time, "End Time of the sim")->default_val(1000.0);
-    app.add_option("--start", start_time, "Start time of the sim")->default_val(0.0);
+    app.add_option("--start", start_time, "Start time of the sim")
+        ->default_str(fmt::format("{}", kDefaultSettings.start_time));
+    app.add_option("--end", end_time, "End Time of the sim")
+        ->default_str(fmt::format("{}", kDefaultSettings.end_time));
     std::vector<output_writer::OutputFormat> output_formats;
     app.add_option("--format", output_formats, "Output format")
         ->transform(CLI::CheckedTransformer(format_names, CLI::ignore_case))
@@ -71,11 +76,9 @@ int main(int argc, char *argsv[]) {
     app.add_flag("--benchmark,--bench", benchmark, "Measure runtime without any output");
 
     app.callback([&] {
-        if (!std::isfinite(start_time) || !std::isfinite(end_time) || !std::isfinite(delta_t)) {
+        const auto finite = [](const std::optional<double> &v) { return !v || std::isfinite(*v); };
+        if (!finite(start_time) || !finite(end_time) || !finite(delta_t)) {
             throw CLI::ValidationError("--start/--end/--dt", "must be finite numbers");
-        }
-        if (end_time <= start_time) {
-            throw CLI::ValidationError("--end", "must be greater than the start time");
         }
     });
 
@@ -91,26 +94,29 @@ int main(int argc, char *argsv[]) {
 
     SPDLOG_INFO("MolSim started");
 
-    // TODO: Get those values from the input reader
-
-    constexpr double kRCutoff = 3.0;
-
-    CellGrid grid({0, 0, -0.5}, {180, 90, 0.5}, kRCutoff);
-
-    ParticleContainer particles(std::move(grid));
+    // define the config specification
+    SimulationSpec spec;
     try {
         auto reader = file_reader::FileReader::MakeReader(file_path);
-        reader->Read(particles);
+        spec = reader->Read(kDefaultSettings);
+
+        // Overwrite with CLI inputs
+        if (start_time) spec.settings.start_time = *start_time;
+        if (end_time) spec.settings.end_time = *end_time;
+        if (delta_t) spec.settings.delta_t = *delta_t;
+
+        if (spec.settings.end_time <= spec.settings.start_time) {
+            throw std::invalid_argument("end must be greater than the start time");
+        }
+        if (spec.settings.delta_t <= 0 ||
+            spec.settings.delta_t > (spec.settings.end_time - spec.settings.start_time)) {
+            throw std::invalid_argument(
+                "'delta_t' must be a positive double <= the duration of the simulation");
+        }
     } catch (const std::exception &e) {
         SPDLOG_ERROR("Could not read input: {}", e.what());
         return 1;
     }
-
-    if (particles.size() == 0) {
-        SPDLOG_WARN("No particles to simulate");
-    }
-
-    SPDLOG_INFO("Simulation with {} particles.", particles.size());
 
     // Add default writers
     if (output_formats.empty()) {
@@ -124,7 +130,7 @@ int main(int argc, char *argsv[]) {
         writers.push_back(output_writer::OutputWriter::MakeWriter(format, out_dir, out_name));
     }
 
-    ProgressBar bar{start_time, end_time};
+    ProgressBar bar{spec.settings.start_time, spec.settings.end_time};
 
     const auto post_iter = [&writers, write_every, &bar](const ParticleContainer &p,
                                                          const int iteration, const double time) {
@@ -139,8 +145,11 @@ int main(int argc, char *argsv[]) {
                                      ? StepCallback{[](const ParticleContainer &, int, double) {}}
                                      : StepCallback{post_iter};
 
-    simulation::Simulation sim{
-        std::move(particles), {start_time, end_time, delta_t}, LennardJones{.r_cutoff = kRCutoff}};
+    LennardJones kernel{};
+    if (spec.domain) {
+        kernel.r_cutoff = spec.domain->cutoff;
+    }
+    simulation::Simulation sim{std::move(spec), kernel};
 
     const auto start = std::chrono::steady_clock::now();
     sim.Run(on_step);
