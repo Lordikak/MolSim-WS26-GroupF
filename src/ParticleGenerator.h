@@ -26,7 +26,7 @@ using GeneratorVector = std::vector<std::unique_ptr<ParticleGenerator>>;
 class ParticleCuboid final : public ParticleGenerator {
    private:
     Vec3 min_;
-    std::array<std::size_t, 3> dimensions_;
+    std::array<std::size_t, 3> particle_counts_;
     double spacing_;
     double mass_;
     Vec3 initial_velocity_;
@@ -34,27 +34,27 @@ class ParticleCuboid final : public ParticleGenerator {
     std::size_t brownian_v_dimensionality_{3};  // either two or three
 
    public:
-    ParticleCuboid(const Vec3 &min, const std::array<std::size_t, 3> &dimensions,
+    ParticleCuboid(const Vec3 &min, const std::array<std::size_t, 3> &particle_counts,
                    const double spacing, const double mass, const Vec3 &initial_velocity,
                    const double brownian_velocity)
         : min_(min),
-          dimensions_(dimensions),
+          particle_counts_(particle_counts),
           spacing_(spacing),
           mass_(mass),
           initial_velocity_(initial_velocity),
           brownian_velocity_(brownian_velocity) {}
 
-    ParticleCuboid(const Vec3 &min, const std::array<std::size_t, 3> &dimensions,
+    ParticleCuboid(const Vec3 &min, const std::array<std::size_t, 3> &particle_counts,
                    const double spacing, const double mass, const Vec3 &initial_velocity,
                    const double brownian_velocity, const std::size_t dimensionality)
-        : ParticleCuboid{min, dimensions, spacing, mass, initial_velocity, brownian_velocity} {
+        : ParticleCuboid{min, particle_counts, spacing, mass, initial_velocity, brownian_velocity} {
         brownian_v_dimensionality_ = dimensionality;
     }
 
     void ForEach(const std::function<void(const ParticleData &)> &call_back) const override {
-        for (std::size_t i = 0; i < dimensions_[0]; ++i) {
-            for (std::size_t j = 0; j < dimensions_[1]; ++j) {
-                for (std::size_t k = 0; k < dimensions_[2]; ++k) {
+        for (std::size_t i = 0; i < particle_counts_[0]; ++i) {
+            for (std::size_t j = 0; j < particle_counts_[1]; ++j) {
+                for (std::size_t k = 0; k < particle_counts_[2]; ++k) {
                     const Vec3 position{min_[0] + static_cast<double>(i) * spacing_,
                                         min_[1] + static_cast<double>(j) * spacing_,
                                         min_[2] + static_cast<double>(k) * spacing_};

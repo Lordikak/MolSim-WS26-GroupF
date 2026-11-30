@@ -23,7 +23,7 @@ namespace file_reader {
  *  - `version`: format version *REQUIRED
  *  - `cuboids`: array of cuboids, each one generating a 3D grid of particles
  *     `origin`: The min min min corner `[x, y, z]` **
- *     `dimensions`: number of particles in dimensions `[N1, N2, N3]`, all > 0 **
+ *     `particle_counts`: number of particles in dimensions `[N1, N2, N3]`, all > 0 **
  *     `spacing`: distance between neighboring particles > 0 **
  *     `mass`: mass of each particle > 0 **
  *     `initial_velocity`: velocity of the whole cuboid `[vx, vy, vz]` **

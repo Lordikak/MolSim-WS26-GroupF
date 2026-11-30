@@ -174,13 +174,13 @@ ParticleCuboid ParseCuboid(const YAML::Node &cuboid) {
     const Vec3 origin = ReadVec3(cuboid["origin"], "origin");
     const Vec3 initial_velocity = ReadVec3(cuboid["initial_velocity"], "initial_velocity");
 
-    const auto &counts = cuboid["dimensions"];
+    const auto &counts = cuboid["particle_counts"];
     if (!counts.IsSequence() || counts.size() != 3) {
-        throw std::invalid_argument("'dimensions' must be an array of exactly 3 integers");
+        throw std::invalid_argument("'particle_counts' must be an array of exactly 3 integers");
     }
-    const std::size_t n1 = ReadPositiveCount(counts[0], "dimensions[0]");
-    const std::size_t n2 = ReadPositiveCount(counts[1], "dimensions[1]");
-    const std::size_t n3 = ReadPositiveCount(counts[2], "dimensions[2]");
+    const std::size_t n1 = ReadPositiveCount(counts[0], "particle_counts[0]");
+    const std::size_t n2 = ReadPositiveCount(counts[1], "particle_counts[1]");
+    const std::size_t n3 = ReadPositiveCount(counts[2], "particle_counts[2]");
 
     const double spacing = ReadPositiveRequiredDouble(cuboid["spacing"], "spacing");
     const double mass = ReadPositiveRequiredDouble(cuboid["mass"], "mass");
