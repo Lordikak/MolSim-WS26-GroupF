@@ -296,8 +296,7 @@ SimulationSpec YamlReader::Read(const SimulationSettings fallback) {
     const double cutoff = ReadPositiveRequiredDouble(config["cutoff"], "cutoff");
 
     // read simulation run configuration settings
-    const double start =
-        ReadNNDoubleAgainstDefault(config["start"], "start", fallback.start_time);
+    const double start = ReadNNDoubleAgainstDefault(config["start"], "start", fallback.start_time);
     const double end = ReadNNDoubleAgainstDefault(config["end"], "end", fallback.end_time);
     if (end <= 0 || end <= start) {
         throw std::invalid_argument("'end' must be a positive double greater than the start time");

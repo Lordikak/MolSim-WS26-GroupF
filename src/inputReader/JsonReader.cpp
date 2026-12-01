@@ -298,9 +298,9 @@ SimulationSpec JsonReader::Read(const SimulationSettings fallback) {
         config.contains("start")
             ? ReadNNDoubleAgainstDefault(config.at("start"), "start", fallback.start_time)
             : fallback.start_time;
-    const double end = config.contains("end") ? ReadNNDoubleAgainstDefault(config.at("end"), "end",
-                                                                           fallback.end_time)
-                                              : fallback.end_time;
+    const double end = config.contains("end")
+                           ? ReadNNDoubleAgainstDefault(config.at("end"), "end", fallback.end_time)
+                           : fallback.end_time;
     if (end <= 0 || end <= start) {
         throw std::invalid_argument("'end' must be a positive double greater than the start time");
     }

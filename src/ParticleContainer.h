@@ -142,6 +142,9 @@ inline CellCoords operator+(const CellCoords &c, const CellOffset &o) {
             static_cast<Index>(static_cast<std::int32_t>(c[2]) + o[2])};
 }
 
+/**
+ * @brief Uniform 3D linked-cell grid partitioning the simulation domain, padded with a halo.
+ */
 class CellGrid {
     Vec3 domain_min_, domain_max_;
     std::array<Index, 3> count_;  // Includes halo
@@ -150,6 +153,7 @@ class CellGrid {
     boundary::FaceBoundaryConfiguration boundaries_{};
 
    public:
+    /// @brief Constructs an unbounded single-cell grid with outflow boundaries.
     CellGrid()
         : domain_min_{},
           domain_max_{},
@@ -157,23 +161,42 @@ class CellGrid {
           cell_size_{kF64Inf, kF64Inf, kF64Inf},
           inv_cell_size_{},
           cell_count_(27) {}
+
+    /**
+     * @brief Constructs a linked-cell grid for `[min, max]` with cell width >= @p r_cutoff.
+     * @param min lower corner of the domain
+     * @param max upper corner of the domain
+     * @param r_cutoff Interaction cutoff radius (>0)
+     * @param boundaries per face boundary behaviour
+     */
     CellGrid(Vec3 min, Vec3 max, double r_cutoff,
              boundary::FaceBoundaryConfiguration boundaries = {});
+    /// @brief Returns the cell coordinates containing @p x (clamped to the halo)
     [[nodiscard]] CellCoords CellOf(const Vec3 &x) const;
+    /// @brief Converts 3D cell coordinates @p c to a linear cell index
     [[nodiscard]] Index LinearIndex(const CellCoords &c) const {
         return c[0] + count_[0] * (c[1] + count_[1] * c[2]);
     }
+    /// @brief Converts a linear cell index @p c back to 3D cell coordinates
     [[nodiscard]] CellCoords VecIndex(Index c) const;
+    /// @return `true` if cell @p c belongs to the halo layer
     [[nodiscard]] bool IsHalo(Index c) const;
+    /// @return `true` if cell @p c belongs to the halo layer
     [[nodiscard]] bool IsHalo(const CellCoords &c) const;
+    /// @return Total number of cells (including halo)
     [[nodiscard]] Index CellCount() const { return cell_count_; }
+    /// @return Cell counts per axis (including halo)
     [[nodiscard]] std::array<Index, 3> const &Count() const { return count_; }
+    /// @return Lower domain corner
     [[nodiscard]] const Vec3 &DomainMin() const { return domain_min_; }
+    /// @return Upper domain corner
     [[nodiscard]] const Vec3 &DomainMax() const { return domain_max_; }
+    /// @return Per-face boundary configuration
     [[nodiscard]] const boundary::FaceBoundaryConfiguration &Boundaries() const {
         return boundaries_;
     }
 
+    /// @brief View over the contiguous linear cell ranges adjacent to a domain face
     struct FaceStrips {
         Index base;              ///< Index of first cell
         Index outer_count;       ///< Number of outer strips
@@ -182,6 +205,7 @@ class CellGrid {
         Index inner_count = 1;   ///< Number of inner strips
         Index inner_stride = 0;  ///< Linear cell stride between inner steps
 
+        /// @return linear cell range `[first, end)` for strip `(outer, inner)`
         [[nodiscard]] std::pair<Index, Index> StripRange(const Index outer,
                                                          const Index inner) const {
             const Index first = base + outer * outer_stride + inner * inner_stride;
@@ -189,6 +213,7 @@ class CellGrid {
         }
     };
 
+    /// @return Descriptor for iterating all interior boundary cells adjacent to @p face
     [[nodiscard]] FaceStrips GetFaceStrips(const boundary::Face face) const {
         const auto [nx, ny, nz] = count_;
         const Index xi = nx - 2;
