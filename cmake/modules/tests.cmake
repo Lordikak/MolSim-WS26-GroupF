@@ -16,7 +16,10 @@ add_executable(
         "${PROJECT_SOURCE_DIR}/tests/LennardJonesTest.cpp"
         "${PROJECT_SOURCE_DIR}/tests/SimulationTest.cpp"
         "${PROJECT_SOURCE_DIR}/tests/BoundaryTest.cpp"
+        "${PROJECT_SOURCE_DIR}/tests/RegressionTest.cpp"
 )
+
+target_compile_definitions(Tests PRIVATE TEST_DATA_DIR="${PROJECT_SOURCE_DIR}/tests/data")
 
 target_link_libraries(
         Tests
