@@ -15,6 +15,7 @@ add_executable(
         Tests
         "${PROJECT_SOURCE_DIR}/tests/LennardJonesTest.cpp"
         "${PROJECT_SOURCE_DIR}/tests/SimulationTest.cpp"
+        "${PROJECT_SOURCE_DIR}/tests/BoundaryTest.cpp"
 )
 
 target_link_libraries(
