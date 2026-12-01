@@ -14,6 +14,11 @@ struct Face {
     [[nodiscard]] constexpr std::size_t Axis() const { return static_cast<std::size_t>(value) / 2; }
     [[nodiscard]] constexpr bool IsMax() const { return static_cast<std::size_t>(value) % 2 == 1; }
     [[nodiscard]] constexpr std::size_t Index() const { return value; }
+    [[nodiscard]] constexpr std::string_view Name() const {
+        constexpr std::array<std::string_view, 6> kNames{"min_x", "max_x", "min_y",
+                                                         "max_y", "min_z", "max_z"};
+        return kNames[Index()];
+    }
     constexpr bool operator==(const Face &) const = default;
 };
 
