@@ -6,7 +6,7 @@
 
 #include "ParticleContainer.h"
 #include "SimulationSpec.h"
-#include "utils/BoundaryFace.h"
+#include "utils/Boundary.h"
 
 namespace file_reader {
 namespace {
@@ -123,7 +123,7 @@ double ReadNNDoubleAgainstDefault(const YAML::Node &value, const std::string &fi
  * @param field_name the name of the parsed field
  * @return the appropriate enum representing the behavior of that boundary face
  */
-BoundaryCondition ConvertFromScalar(const YAML::Node &value, const std::string &field_name) {
+boundary::Condition ConvertFromScalar(const YAML::Node &value, const std::string &field_name) {
     if (!value.IsScalar()) {
         throw std::invalid_argument("'" + field_name + "' must be an appropriate string");
     }
@@ -131,20 +131,20 @@ BoundaryCondition ConvertFromScalar(const YAML::Node &value, const std::string &
     const auto cond = value.as<std::string>();
 
     if (cond == "outflow") {
-        return BoundaryCondition::kOutflow;
+        return boundary::Condition::kOutflow;
     } else if (cond == "reflecting") {
-        return BoundaryCondition::kReflecting;
+        return boundary::Condition::kReflecting;
     } else {
         throw std::invalid_argument("'" + field_name + "' must either be outflow or reflecting");
     }
 }
 
-std::array<BoundaryCondition, 6> ReadBoundaryConditions(const YAML::Node &value,
-                                                        const std::string &field_name) {
+boundary::FaceBoundaryConfiguration ReadBoundaryConditions(const YAML::Node &value,
+                                                           const std::string &field_name) {
     constexpr std::array<std::string_view, 6> kBoundaryKeys = {"min_x", "max_x", "min_y",
                                                                "max_y", "min_z", "max_z"};
 
-    std::array<BoundaryCondition, 6> result;
+    std::array<boundary::Condition, 6> result;
 
     // check for too many or too few boundaries
     if (value.size() != kBoundaryKeys.size()) {
@@ -167,7 +167,7 @@ std::array<BoundaryCondition, 6> ReadBoundaryConditions(const YAML::Node &value,
         result[i] = ConvertFromScalar(node, field_name + "." + key);
     }
 
-    return result;
+    return {result};
 }
 
 ParticleCuboid ParseCuboid(const YAML::Node &cuboid) {
@@ -274,7 +274,7 @@ GeneratorVector YamlReader::InitializeGenerators(const YAML::Node &value) {
     return generators;
 }
 
-SimulationSpec YamlReader::Read(SimulationSettings user_defined) {
+SimulationSpec YamlReader::Read(const SimulationSettings user_defined) {
     const YAML::Node config = YAML::LoadFile(file_path_);
 
     if (config["version"].as<int>() != 1) {
@@ -308,9 +308,12 @@ SimulationSpec YamlReader::Read(SimulationSettings user_defined) {
         throw std::invalid_argument(
             "'delta_t' must be a positive double <= the duration of the simulation");
     }
+    const Vec3 gravity = (config["gravity"] && !config["gravity"].IsNull())
+                             ? ReadVec3(config["gravity"], "gravity")
+                             : Vec3{};
 
     return SimulationSpec{SimulationSettings{start, end, delta_t},
-                          DomainSettings{min_bounds, max_bounds, cutoff, behaviors},
+                          DomainSettings{min_bounds, max_bounds, cutoff, behaviors, gravity},
                           std::move(generators)};
 }
 }  // namespace file_reader

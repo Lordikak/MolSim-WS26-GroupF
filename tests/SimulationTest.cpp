@@ -21,7 +21,7 @@ constexpr double kEndTime = 10000 * kDeltaT;
 TEST(SimulationTest, EnergyConserved) {
     constexpr int kCheckEvery = 10;  // run a check every ten iterations
 
-    ParticleContainer particles;
+    ParticleContainer particles{};
     Vec3 x_one{0.0, 0.0, 0.0}, x_two{0.0, 2.0, 0.0};
     Vec3 v_one{0.0, 0.0, 0.0}, v_two{0.0, -.5, 0.0};
     double m_one = 1, m_two = 1;
@@ -55,7 +55,7 @@ TEST(SimulationTest, EnergyConserved) {
 TEST(SimulationTest, MomentumConserved) {
     constexpr int kCheckEvery = 10;  // run a check every ten iterations
 
-    ParticleContainer particles;
+    ParticleContainer particles{};
     Vec3 x_one{0.0, 0.0, 0.0}, x_two{0.0, 2.0, 0.0}, x_three{2.0, 0.0, 0.0}, x_four{-1.5, 0.0, 0.0},
         x_five{-3.0, -3.0, 0.0};
     Vec3 v_one{0.0, 0.0, 0.0}, v_two{0.0, -0.5, 0.0}, v_three{0.0, -0.5, 0.0},

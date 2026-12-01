@@ -36,6 +36,7 @@ class Simulation {
     ParticleContainer particles_;
     SimulationSettings settings_;
     Kernel kernel_;
+    Vec3 gravity_{};
 
     /**
      * @brief Computes LJ for each particle pair
@@ -46,11 +47,13 @@ class Simulation {
 
    public:
     explicit Simulation(SimulationSpec spec, Kernel kernel = {})
-        : particles_{spec.domain ? ParticleContainer{spec.domain->min, spec.domain->max,
-                                                     spec.domain->cutoff}
+        : particles_{spec.domain ? ParticleContainer{CellGrid{spec.domain->min, spec.domain->max,
+                                                              spec.domain->cutoff,
+                                                              spec.domain->boundary_conditions}}
                                  : ParticleContainer{}},
           settings_(spec.settings),
-          kernel_(std::move(kernel)) {
+          kernel_(std::move(kernel)),
+          gravity_(spec.domain ? spec.domain->gravity : Vec3{}) {
         auto cb = [&](const ParticleData &particle) { particles_.add(particle); };
         for (auto &gen : spec.generators) {
             std::visit([&](const auto &g) { g.ForEach(cb); }, gen);
@@ -92,6 +95,12 @@ void Simulation<Kernel>::CalculateF() {
     }
 
     particles_.ApplyPairForces(kernel_);
+    particles_.ApplyBoundaryForces(kernel_);
+
+    if (gravity_[0] == 0.0 && gravity_[1] == 0.0 && gravity_[2] == 0.0) {
+        return;
+    }
+    particles_.ApplyExternalForces(gravity_);
 }
 
 template <PairKernel Kernel>
@@ -115,6 +124,7 @@ void Simulation<Kernel>::Run(
     for (int iteration = 1; iteration <= iteration_count; ++iteration) {
         detail::CalculateX(particles_, settings_.delta_t);
         CalculateF();
+
         detail::CalculateV(particles_, settings_.delta_t);
 
         const double cur_time = settings_.start_time + settings_.delta_t * iteration;

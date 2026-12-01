@@ -72,4 +72,7 @@ class ArrayVector {
             vector_utils::Permutate(values_[i], perm, scratch);
         }
     }
+
+    [[nodiscard]] T get(const std::size_t i, const std::size_t d) const { return values_[d][i]; }
+    void set(const std::size_t i, const std::size_t d, const T value) { values_[d][i] = value; }
 };

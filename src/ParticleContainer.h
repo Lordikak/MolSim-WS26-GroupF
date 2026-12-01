@@ -1,11 +1,16 @@
 #pragma once
+
+#include <algorithm>
+#include <array>
 #include <cassert>
 #include <concepts>
+#include <cstddef>
 #include <cstdint>
+#include <functional>
 #include <type_traits>
 #include <vector>
 
-#include "utils/BoundaryFace.h"
+#include "utils/Boundary.h"
 #include "utils/Index.h"
 #include "utils/ParticleData.h"
 #include "utils/Vec3.h"
@@ -126,6 +131,8 @@ class ParticleIterator {
     bool operator==(const ParticleIterator &other) const { return index_ == other.index_; }
 };
 
+constexpr auto kF64Inf = std::numeric_limits<double>::infinity();
+
 using CellCoords = std::array<Index, 3>;
 using CellOffset = std::array<std::int32_t, 3>;
 
@@ -135,13 +142,12 @@ inline CellCoords operator+(const CellCoords &c, const CellOffset &o) {
             static_cast<Index>(static_cast<std::int32_t>(c[2]) + o[2])};
 }
 
-constexpr auto kF64Inf = std::numeric_limits<double>::infinity();
-
 class CellGrid {
     Vec3 domain_min_, domain_max_;
     std::array<Index, 3> count_;  // Includes halo
     Vec3 cell_size_, inv_cell_size_;
     Index cell_count_;
+    boundary::FaceBoundaryConfiguration boundaries_{};
 
    public:
     CellGrid()
@@ -151,7 +157,8 @@ class CellGrid {
           cell_size_{kF64Inf, kF64Inf, kF64Inf},
           inv_cell_size_{},
           cell_count_(27) {}
-    CellGrid(Vec3 min, Vec3 max, double r_cutoff);
+    CellGrid(Vec3 min, Vec3 max, double r_cutoff,
+             boundary::FaceBoundaryConfiguration boundaries = {});
     [[nodiscard]] CellCoords CellOf(const Vec3 &x) const;
     [[nodiscard]] Index LinearIndex(const CellCoords &c) const {
         return c[0] + count_[0] * (c[1] + count_[1] * c[2]);
@@ -161,6 +168,48 @@ class CellGrid {
     [[nodiscard]] bool IsHalo(const CellCoords &c) const;
     [[nodiscard]] Index CellCount() const { return cell_count_; }
     [[nodiscard]] std::array<Index, 3> const &Count() const { return count_; }
+    [[nodiscard]] const Vec3 &DomainMin() const { return domain_min_; }
+    [[nodiscard]] const Vec3 &DomainMax() const { return domain_max_; }
+    [[nodiscard]] const boundary::FaceBoundaryConfiguration &Boundaries() const {
+        return boundaries_;
+    }
+
+    struct FaceStrips {
+        Index base;              ///< Index of first cell
+        Index outer_count;       ///< Number of outer strips
+        Index outer_stride;      ///< Linear cell stride between outer steps
+        Index strip_len;         ///< Contiguous cells per strip
+        Index inner_count = 1;   ///< Number of inner strips
+        Index inner_stride = 0;  ///< Linear cell stride between inner steps
+
+        [[nodiscard]] std::pair<Index, Index> StripRange(const Index outer,
+                                                         const Index inner) const {
+            const Index first = base + outer * outer_stride + inner * inner_stride;
+            return {first, first + strip_len};
+        }
+    };
+
+    [[nodiscard]] FaceStrips GetFaceStrips(const boundary::Face face) const {
+        const auto [nx, ny, nz] = count_;
+        const Index xi = nx - 2;
+        const Index yi = ny - 2;
+        const Index zi = nz - 2;
+
+        CellCoords origin{1, 1, 1};
+        if (face.IsMax()) {
+            origin[face.Axis()] = count_[face.Axis()] - 2;
+        }
+        const Index base = LinearIndex(origin);
+
+        switch (face.Axis()) {
+            case 0:
+                return {base, zi, nx * ny, 1, yi, nx};
+            case 1:
+                return {base, zi, nx * ny, xi};
+            default:
+                return {base, yi, nx, xi};
+        }
+    }
 };
 
 /**
@@ -200,6 +249,9 @@ class ParticleContainer {
     template <PairKernel Kernel>
     void PairsOfCell(Kernel kernel, CellCoords c);
 
+    template <PairKernel Kernel>
+    void GhostParticleBoundaryForce(Kernel kernel, Index a_start, Index a_end, boundary::Face face);
+
     [[nodiscard]] Index end(const CellCoords cell_index) const {
         return cell_start_[grid_.LinearIndex(cell_index) + 1];
     }
@@ -210,7 +262,8 @@ class ParticleContainer {
    public:
     ParticleContainer() = default;
     explicit ParticleContainer(CellGrid grid) : grid_(std::move(grid)) {}
-    explicit ParticleContainer(Vec3 min, Vec3 max, double cutoff) : grid_(min, max, cutoff) {}
+    explicit ParticleContainer(const Vec3 &min, const Vec3 &max, const double cutoff)
+        : grid_(min, max, cutoff) {}
 
     /// @name Iteration
     /// @{
@@ -228,7 +281,7 @@ class ParticleContainer {
     /**
      * @brief wrapper method for the standard add. Extended to use the ParticleData struct
      */
-    void add(const ParticleData pd) { add(pd.position, pd.velocity, pd.mass); }
+    void add(const ParticleData &pd) { add(pd.position, pd.velocity, pd.mass); }
 
     /**
      * @brief Appends a single particle
@@ -279,6 +332,50 @@ class ParticleContainer {
     /// @}
 
     /**
+     * @brief Applies the external gravity force to every particle.
+     *
+     * Splits the particles into contiguous ranges and processes those ranges in
+     * parallel. If the container is empty, this function does nothing.
+     *
+     * @param gravity Gravity acceleration applied to the particles
+     */
+    void ApplyExternalForces(const Vec3 &gravity) {
+#pragma omp parallel for schedule(static)
+        for (Index i = 0; i < size(); ++i) {
+            f_.set(i, f_.get(i) + m_[i] * gravity);
+        }
+    }
+
+    /**
+     * @brief Applies repulsive boundary forces to particles near the container edges.
+     *
+     * Iterates over the edge strips along the x-axis and applies the boundary force
+     * for each strip's associated face.
+     *
+     * @tparam Kernel Callable that computes the force on a particle from its
+     *         ghost image, with a signature compatible with
+     *         `Vec3(Vec3 position, Vec3 ghost_position)`.
+     *
+     * @param kernel Computes the force acting on a particle near a boundary
+     *        from its ghost image.
+     */
+    template <PairKernel Kernel>
+    void ApplyBoundaryForces(Kernel kernel) {
+        for (const auto face : boundary::kAllFaces) {
+            if (grid_.Boundaries().For(face) != boundary::Condition::kReflecting) continue;
+
+            const auto strips = grid_.GetFaceStrips(face);
+#pragma omp parallel for collapse(2) schedule(dynamic)
+            for (Index o = 0; o < strips.outer_count; ++o) {
+                for (Index i = 0; i < strips.inner_count; ++i) {
+                    auto [start, end] = strips.StripRange(o, i);
+                    GhostParticleBoundaryForce(kernel, cell_start_[start], cell_start_[end], face);
+                }
+            }
+        }
+    }
+
+    /**
      * @brief Applies pairwise forces between all particles
      *
      * Calls the @p kernel once per unordered pair (i, j) with i < j, applying to both using
@@ -294,7 +391,8 @@ class ParticleContainer {
      * compiler gets the independence promise
      *
      * @tparam Kernel Callable with signature
-     * `Vec3(ParticleRef<const ParticleContainer> p_i, ParticleRef<const ParticleContainer> p_j)`
+     * `Vec3(ParticleRef<const ParticleContainer> p_i, ParticleRef<const ParticleContainer>
+     * p_j)`
      *
      * @param kernel Returns the force acting on @p p_i by @p p_j
      */
@@ -370,6 +468,22 @@ class ParticleContainer {
         return energy;
     }
 };
+
+// Applies the kernel force to each particle in the specified range.
+template <PairKernel Kernel>
+void ParticleContainer::GhostParticleBoundaryForce(Kernel kernel, const Index a_start,
+                                                   const Index a_end, boundary::Face face) {
+    const std::size_t axis = face.Axis();
+    const double wall = face.IsMax() ? grid_.DomainMax()[axis] : grid_.DomainMin()[axis];
+
+    INDEPENDENT_ITERATIONS
+    for (Index i = a_start; i < a_end; ++i) {
+        const double axis_coord = x_.get(i, axis);
+        const Vec3 pos{axis_coord, 0.0, 0.0};
+        const Vec3 ghost{2.0 * wall - axis_coord, 0.0, 0.0};
+        f_.set(i, axis, f_.get(i, axis) + kernel.Force(pos, ghost, kernel.r_equilibrium)[0]);
+    }
+}
 
 template <PairKernel Kernel>
 void ParticleContainer::PairsWithinAndNext(const Kernel kernel, const Index start, const Index end,

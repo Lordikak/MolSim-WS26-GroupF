@@ -9,8 +9,9 @@
 
 #include "utils/VectorUtils.h"
 
-CellGrid::CellGrid(Vec3 min, Vec3 max, const double r_cutoff)
-    : domain_min_(std::move(min)), domain_max_(std::move(max)) {
+CellGrid::CellGrid(Vec3 min, Vec3 max, const double r_cutoff,
+                   const boundary::FaceBoundaryConfiguration boundaries)
+    : domain_min_(std::move(min)), domain_max_(std::move(max)), boundaries_(boundaries) {
     if (!(r_cutoff > 0.0)) throw std::invalid_argument("r_cutoff must be > 0");
     const Vec3 size = domain_max_ - domain_min_;
     for (int d = 0; d < 3; d++) {

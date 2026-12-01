@@ -58,6 +58,7 @@ namespace file_reader {
  *  - start : non-negative double start time of the simulation
  *  - end : non-negative double end time of the simulation >= start
  *  - delta_t : positive double timestep of the simulation < end-start
+ *  - gravity : vector of constant acceleration
  *
  * Example: in input/eingabe-2bodies-sheet3.yaml
  */

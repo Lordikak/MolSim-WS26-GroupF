@@ -3,7 +3,7 @@
 #include <optional>
 
 #include "ParticleGenerator.h"
-#include "utils/BoundaryFace.h"
+#include "utils/Boundary.h"
 #include "utils/Vec3.h"
 
 /**
@@ -16,7 +16,8 @@ struct DomainSettings {
     Vec3 min;
     Vec3 max;
     double cutoff{3.0};
-    std::array<BoundaryCondition, 6> boundary_conditions{BoundaryCondition::kOutflow};
+    boundary::FaceBoundaryConfiguration boundary_conditions{};
+    Vec3 gravity{0, 0, 0};
 };
 
 /**
