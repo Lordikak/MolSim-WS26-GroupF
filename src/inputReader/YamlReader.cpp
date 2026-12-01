@@ -310,10 +310,10 @@ SimulationSpec YamlReader::Read(const SimulationSettings user_defined) {
     }
     const Vec3 gravity = (config["gravity"] && !config["gravity"].IsNull())
                              ? ReadVec3(config["gravity"], "gravity")
-                             : user_defined.gravity;
+                             : Vec3{};
 
-    return SimulationSpec{SimulationSettings{start, end, delta_t, gravity},
-                          DomainSettings{min_bounds, max_bounds, cutoff, behaviors},
+    return SimulationSpec{SimulationSettings{start, end, delta_t},
+                          DomainSettings{min_bounds, max_bounds, cutoff, behaviors, gravity},
                           std::move(generators)};
 }
 }  // namespace file_reader

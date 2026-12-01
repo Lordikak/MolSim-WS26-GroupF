@@ -17,6 +17,7 @@ struct DomainSettings {
     Vec3 max;
     double cutoff{3.0};
     boundary::FaceBoundaryConfiguration boundary_conditions{};
+    Vec3 gravity{0, 0, 0};
 };
 
 /**
@@ -28,7 +29,6 @@ struct SimulationSettings {
     double start_time;
     double end_time;
     double delta_t;
-    Vec3 gravity{0, 0, 0};
 };
 
 /**

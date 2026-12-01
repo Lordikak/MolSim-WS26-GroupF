@@ -36,6 +36,7 @@ class Simulation {
     ParticleContainer particles_;
     SimulationSettings settings_;
     Kernel kernel_;
+    Vec3 gravity_{};
 
     /**
      * @brief Computes LJ for each particle pair
@@ -51,7 +52,8 @@ class Simulation {
                                                               spec.domain->boundary_conditions}}
                                  : ParticleContainer{}},
           settings_(spec.settings),
-          kernel_(std::move(kernel)) {
+          kernel_(std::move(kernel)),
+          gravity_(spec.domain ? spec.domain->gravity : Vec3{}) {
         auto cb = [&](const ParticleData &particle) { particles_.add(particle); };
         for (auto &gen : spec.generators) {
             std::visit([&](const auto &g) { g.ForEach(cb); }, gen);
@@ -95,11 +97,10 @@ void Simulation<Kernel>::CalculateF() {
     particles_.ApplyPairForces(kernel_);
     particles_.ApplyBoundaryForces(kernel_);
 
-    // TODO think how better control external forces?
-    if (settings_.gravity[0] == 0.0 && settings_.gravity[1] == 0.0 && settings_.gravity[2] == 0.0) {
+    if (gravity_[0] == 0.0 && gravity_[1] == 0.0 && gravity_[2] == 0.0) {
         return;
     }
-    particles_.ApplyExternalForces(settings_.gravity);
+    particles_.ApplyExternalForces(gravity_);
 }
 
 template <PairKernel Kernel>
