@@ -285,8 +285,11 @@ class ParticleContainer {
     }
 
    public:
+    /// @brief Constructs an empty container with an unbounded single-cell grid
     ParticleContainer() = default;
+    /// @brief Constructs an empty container using the given linked-cell @p grid
     explicit ParticleContainer(CellGrid grid) : grid_(std::move(grid)) {}
+    /// @brief Constructs an empty container with a linked-cell grid for `[min, max]` and @p cutoff
     explicit ParticleContainer(const Vec3 &min, const Vec3 &max, const double cutoff)
         : grid_(min, max, cutoff) {}
 
@@ -455,7 +458,8 @@ class ParticleContainer {
 
 #endif
     }
-
+    /// @brief Reassigns particles to their current grid cells and drops particles outside the
+    /// domain
     void Rebuild();
 
     /**

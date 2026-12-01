@@ -26,23 +26,19 @@ class ParticleCuboid final {
     std::size_t brownian_v_dimensionality_{3};  // either two or three
 
    public:
+    /// @brief Constructs a cuboid generator
     ParticleCuboid(const Vec3 &min, const std::array<std::size_t, 3> &particle_counts,
                    const double spacing, const double mass, const Vec3 &initial_velocity,
-                   const double brownian_velocity)
+                   const double brownian_velocity, const std::size_t dimensionality = 3)
         : min_(min),
           particle_counts_(particle_counts),
           spacing_(spacing),
           mass_(mass),
           initial_velocity_(initial_velocity),
-          brownian_velocity_(brownian_velocity) {}
+          brownian_velocity_(brownian_velocity),
+          brownian_v_dimensionality_(dimensionality) {}
 
-    ParticleCuboid(const Vec3 &min, const std::array<std::size_t, 3> &particle_counts,
-                   const double spacing, const double mass, const Vec3 &initial_velocity,
-                   const double brownian_velocity, const std::size_t dimensionality)
-        : ParticleCuboid{min, particle_counts, spacing, mass, initial_velocity, brownian_velocity} {
-        brownian_v_dimensionality_ = dimensionality;
-    }
-
+    /// @brief Invokes @p call_back once for each generated particle
     void ForEach(const std::function<void(const ParticleData &)> &call_back) const {
         for (std::size_t i = 0; i < particle_counts_[0]; ++i) {
             for (std::size_t j = 0; j < particle_counts_[1]; ++j) {
@@ -82,24 +78,20 @@ class ParticleDisc final {
     std::size_t brownian_v_dimensionality_{3};  // either two or three
 
    public:
+    /// @brief Constructs a cylindrical disc generator
     ParticleDisc(const Vec3 &center, const std::size_t radius, const std::size_t height,
                  const double spacing, const double mass, const Vec3 &initial_velocity,
-                 const double brownian_velocity)
+                 const double brownian_velocity, const std::size_t dimensionality = 3)
         : center_(center),
           radius_(radius),
           height_(height),
           spacing_(spacing),
           mass_(mass),
           initial_velocity_(initial_velocity),
-          brownian_velocity_(brownian_velocity) {}
+          brownian_velocity_(brownian_velocity),
+          brownian_v_dimensionality_(dimensionality) {}
 
-    ParticleDisc(const Vec3 &center, const std::size_t radius, const std::size_t height,
-                 const double spacing, const double mass, const Vec3 &initial_velocity,
-                 const double brownian_velocity, const std::size_t dimensionality)
-        : ParticleDisc{center, radius, height, spacing, mass, initial_velocity, brownian_velocity} {
-        brownian_v_dimensionality_ = dimensionality;
-    }
-
+    /// @brief Invokes @p call_back once for each generated particle
     void ForEach(const std::function<void(const ParticleData &)> &call_back) const {
         // calculate and save the radius squared distance
         const int r = static_cast<int>(radius_);
@@ -139,8 +131,10 @@ class ParticleSingleton final {
     ParticleData pd_;
 
    public:
+    /// @brief Constructs a single-particle generator for @p pd
     explicit ParticleSingleton(const ParticleData &pd) : pd_(pd) {}
 
+    /// @brief Invokes @p call_back once for the one generated particle
     void ForEach(const std::function<void(const ParticleData &)> &call_back) const {
         call_back(pd_);
     }

@@ -12,9 +12,9 @@
 struct LennardJones {
     double epsilon = 5.0;  ///< Depth of the potential well (default from worksheet)
     double sigma = 1.0;    ///< Distance where the potential is 0
-    double r_cutoff = std::numeric_limits<double>::infinity();
+    double r_cutoff = std::numeric_limits<double>::infinity();  ///< Maximum interaction distance
 
-    double r_equilibrium = std::pow(2., 1. / 6.) * sigma;
+    double r_equilibrium = std::pow(2., 1. / 6.) * sigma;  ///< Zero-force equilibrium
 
     /**
      * @brief Computes the Lennard-Jones force from the displacement between two positions.
