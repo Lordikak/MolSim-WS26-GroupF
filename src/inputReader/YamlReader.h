@@ -82,11 +82,11 @@ class YamlReader final : public FileReader {
 
     /**
      * @brief Adds particles read from the YAML file to the container.
-     * @param user_defined user defined simulation config settings
+     * @param fallback user defined simulation config settings
      * in the case that the parsed file does not contain them
      * @return SimulationSpec struct containing configuration data for simulation and domain,
      * along with particle generators
      */
-    SimulationSpec Read(SimulationSettings user_defined) override;
+    SimulationSpec Read(SimulationSettings fallback) override;
 };
 }  // namespace file_reader

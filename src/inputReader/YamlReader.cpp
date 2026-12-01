@@ -89,7 +89,7 @@ double ReadNNRequiredDouble(const YAML::Node &value, const std::string &field_na
  * @brief internal parsing and validation for an expected double value
  * @param value the current parsed yaml node
  * @param field_name the name of the parsed field
- * @param default_value user_defined value read from command line.
+ * @param default_value value in case the field is not present
  * Used as a fallback value for if the read file does not contain it
  * @return either the value written in the field or the default provided
  */
@@ -274,7 +274,7 @@ GeneratorVector YamlReader::InitializeGenerators(const YAML::Node &value) {
     return generators;
 }
 
-SimulationSpec YamlReader::Read(const SimulationSettings user_defined) {
+SimulationSpec YamlReader::Read(const SimulationSettings fallback) {
     const YAML::Node config = YAML::LoadFile(file_path_);
 
     if (config["version"].as<int>() != 1) {
@@ -297,13 +297,13 @@ SimulationSpec YamlReader::Read(const SimulationSettings user_defined) {
 
     // read simulation run configuration settings
     const double start =
-        ReadNNDoubleAgainstDefault(config["start"], "start", user_defined.start_time);
-    const double end = ReadNNDoubleAgainstDefault(config["end"], "end", user_defined.end_time);
+        ReadNNDoubleAgainstDefault(config["start"], "start", fallback.start_time);
+    const double end = ReadNNDoubleAgainstDefault(config["end"], "end", fallback.end_time);
     if (end <= 0 || end <= start) {
         throw std::invalid_argument("'end' must be a positive double greater than the start time");
     }
     const double delta_t =
-        ReadNNDoubleAgainstDefault(config["delta_t"], "delta_t", user_defined.delta_t);
+        ReadNNDoubleAgainstDefault(config["delta_t"], "delta_t", fallback.delta_t);
     if (delta_t <= 0 || delta_t > (end - start)) {
         throw std::invalid_argument(
             "'delta_t' must be a positive double <= the duration of the simulation");

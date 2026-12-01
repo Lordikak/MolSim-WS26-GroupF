@@ -50,12 +50,12 @@ class TxtReader final : public FileReader {
      *
      * Exits the program on a malformed file or cant be opened
      *
-     * @param particles Container to fill with particle data
+     * @param fallback Settings to fall back to
      *
      * @return SimulationSpec struct containing configuration data for simulation and domain,
      * along with particle generators
      */
-    SimulationSpec Read(SimulationSettings user_defined) override;
+    SimulationSpec Read(SimulationSettings fallback) override;
 };
 
 }  // namespace file_reader

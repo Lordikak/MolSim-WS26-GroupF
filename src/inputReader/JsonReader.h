@@ -84,11 +84,11 @@ class JsonReader final : public FileReader {
 
     /**
      * @brief Adds particles read from the JSON file to the container.
-     * @param user_defined simulation config settings in the case
-     * that the parsed file  does not contain them
+     * @param fallback simulation config settings in the case
+     * that the parsed file does not contain them
      * @return
      */
-    SimulationSpec Read(SimulationSettings user_defined) override;
+    SimulationSpec Read(SimulationSettings fallback) override;
 };
 
 }  // namespace file_reader
