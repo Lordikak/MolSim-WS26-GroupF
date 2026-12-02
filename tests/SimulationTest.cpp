@@ -1,6 +1,8 @@
 #include <gtest/gtest.h>
 #include <spdlog/spdlog.h>
 
+#include <ranges>
+
 #include "../src/LennardJones.h"
 #include "../src/ParticleContainer.h"
 #include "../src/Simulation.h"
@@ -97,4 +99,77 @@ TEST(SimulationTest, MomentumConserved) {
     };
 
     sim.Run(post_iter);
+}
+
+namespace {
+struct ParticleState {
+    Vec3 x;
+    Vec3 v;
+};
+}  // namespace
+
+TEST(SimulationTest, LinkedCellsMatchesSingleCell) {
+    constexpr double kCutoff = 3.0;
+    constexpr SimulationSettings kSettings{0.0, .4, .0005};
+
+    const ParticleCuboid c1{{8.0, 8.0, 5.0}, {4, 4, 2}, 1.1225, 1.0, {0.0, 0.0, 0.0}, 0.0};
+    const ParticleCuboid c2{{14.0, 8.0, 5.0}, {4, 4, 2}, 1.1225, 1.0, {-5.0, 0.0, 0.0}, 0.0};
+
+    constexpr Vec3 kDomainMin = {0.0, 0.0, 0.0};
+    constexpr Vec3 kDomainMax = {30.0, 30.0, 15.0};
+    ParticleContainer linked{CellGrid{kDomainMin, kDomainMax, kCutoff}};
+    ParticleContainer single{};
+    for (const auto &cuboid : {c1, c2}) {
+        cuboid.ForEach([&](const ParticleData &pd) {
+            linked.add(pd);
+            single.add(pd);
+        });
+    }
+
+    const LennardJones kernel{.r_cutoff = kCutoff};
+    simulation::Simulation sim_linked{std::move(linked), kSettings, kernel};
+    const int steps = sim_linked.IterationCount();
+    std::vector<ParticleState> linked_parts;
+    sim_linked.Run([&](const ParticleContainer &pc, const int iter, const double) {
+        if (iter == steps) {
+            for (auto p : pc) {
+                linked_parts.push_back({p.x(), p.v()});
+            }
+        }
+    });
+
+    simulation::Simulation sim_single{std::move(single), kSettings, kernel};
+    std::vector<ParticleState> single_parts;
+    sim_single.Run([&](const ParticleContainer &pc, const int iter, const double) {
+        if (iter == steps) {
+            for (auto p : pc) {
+                single_parts.push_back({p.x(), p.v()});
+            }
+        }
+    });
+
+    ASSERT_EQ(linked_parts.size(), single_parts.size());
+
+    std::vector<bool> matched(linked_parts.size(), false);
+
+    for (auto &[x, v] : single_parts) {
+        double closest_dist = std::numeric_limits<double>::infinity();
+        ParticleState closest_particle;
+        std::size_t closest_idx = 0;
+        for (const auto i : std::views::iota(std::size_t{0}, linked_parts.size())) {
+            auto &[x2, v2] = linked_parts[i];
+            const double dist = ArrayUtils::L2Norm(x - x2);
+            if (dist < closest_dist) {
+                closest_dist = dist;
+                closest_idx = i;
+                closest_particle = {x2, v2};
+            }
+        }
+        for (std::size_t d = 0; d < 3; ++d) {
+            EXPECT_NEAR(x[d], closest_particle.x[d], 1e-9);
+            EXPECT_NEAR(v[d], closest_particle.v[d], 1e-9);
+        }
+        EXPECT_FALSE(matched[closest_idx]);
+        matched[closest_idx] = true;
+    }
 }
