@@ -46,6 +46,7 @@ class Simulation {
     void CalculateF();
 
    public:
+    /// @brief Constructs a simulation from a parsed @p spec and pair force @p kernel.
     explicit Simulation(SimulationSpec spec, Kernel kernel = {})
         : particles_{spec.domain ? ParticleContainer{CellGrid{spec.domain->min, spec.domain->max,
                                                               spec.domain->cutoff,
@@ -59,7 +60,8 @@ class Simulation {
             std::visit([&](const auto &g) { g.ForEach(cb); }, gen);
         }
     }
-
+    /// @brief Constructs a simulation directly from an initialized container @p pc, @p settings,
+    /// and @p kernel
     explicit Simulation(ParticleContainer pc, const SimulationSettings &settings,
                         Kernel kernel = {})
         : particles_{std::move(pc)}, settings_(settings), kernel_(std::move(kernel)) {}

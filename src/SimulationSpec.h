@@ -13,11 +13,11 @@
  * the cutoff value for the simulation, and the boundary condition of each face
  */
 struct DomainSettings {
-    Vec3 min;
-    Vec3 max;
-    double cutoff{3.0};
-    boundary::FaceBoundaryConfiguration boundary_conditions{};
-    Vec3 gravity{0, 0, 0};
+    Vec3 min;                                                   ///< Lower domain corner
+    Vec3 max;                                                   ///< Upper domain corner
+    double cutoff{3.0};                                         ///< Pairwise interaction cutoff
+    boundary::FaceBoundaryConfiguration boundary_conditions{};  ///< Per face boundary behaviour
+    Vec3 gravity{0, 0, 0};                                      ///< Constant acceleration
 };
 
 /**
@@ -26,16 +26,16 @@ struct DomainSettings {
  * defines start time, end time, and time step
  */
 struct SimulationSettings {
-    double start_time;
-    double end_time;
-    double delta_t;
+    double start_time;  ///< Simulation start time
+    double end_time;    ///< Simulation end time
+    double delta_t;     ///< Time step per iteration
 };
 
 /**
  * @brief configuration settings for simulation and domain and generators for particle shapes
  */
 struct SimulationSpec {
-    SimulationSettings settings;
-    std::optional<DomainSettings> domain;
-    GeneratorVector generators;
+    SimulationSettings settings;           ///< Set how the simulator runs
+    std::optional<DomainSettings> domain;  ///< Optional bounded domain settings
+    GeneratorVector generators;            ///< Initial particle generators
 };

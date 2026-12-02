@@ -67,12 +67,15 @@ class ArrayVector {
         }
     }
 
+    /// @brief Reorders all components according to backward permutation @p perm using @p scratch
     void Permutate(std::span<const Index> perm, std::vector<T> &scratch) {
         for (std::size_t i = 0; i < N; ++i) {
             vector_utils::Permutate(values_[i], perm, scratch);
         }
     }
 
+    /// @return Component @p d of element @p i
     [[nodiscard]] T get(const std::size_t i, const std::size_t d) const { return values_[d][i]; }
+    /// @brief Sets component @p d of element @p i to @p value
     void set(const std::size_t i, const std::size_t d, const T value) { values_[d][i] = value; }
 };

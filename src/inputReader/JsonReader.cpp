@@ -84,7 +84,7 @@ double ReadNNRequiredDouble(const Json &value, const std::string &field_name) {
  * @brief internal parsing and validation for an expected double value
  * @param value the current parsed yaml node
  * @param field_name the name of the parsed field
- * @param default_value user_defined value read from command line.
+ * @param default_value value in case the field is not present
  * Used as a fallback value for if the read file does not contain it
  * @return either the value written in the field or the default provided
  */
@@ -267,7 +267,7 @@ GeneratorVector JsonReader::InitializeGenerators(const Json &value) {
     return generators;
 }
 
-SimulationSpec JsonReader::Read(const SimulationSettings user_defined) {
+SimulationSpec JsonReader::Read(const SimulationSettings fallback) {
     std::ifstream input_file(file_path_);
     if (!input_file) {
         throw std::invalid_argument("Could not open file: " + file_path_);
@@ -296,18 +296,18 @@ SimulationSpec JsonReader::Read(const SimulationSettings user_defined) {
     // read simulation run configuration settings
     const double start =
         config.contains("start")
-            ? ReadNNDoubleAgainstDefault(config.at("start"), "start", user_defined.start_time)
-            : user_defined.start_time;
-    const double end = config.contains("end") ? ReadNNDoubleAgainstDefault(config.at("end"), "end",
-                                                                           user_defined.end_time)
-                                              : user_defined.end_time;
+            ? ReadNNDoubleAgainstDefault(config.at("start"), "start", fallback.start_time)
+            : fallback.start_time;
+    const double end = config.contains("end")
+                           ? ReadNNDoubleAgainstDefault(config.at("end"), "end", fallback.end_time)
+                           : fallback.end_time;
     if (end <= 0 || end <= start) {
         throw std::invalid_argument("'end' must be a positive double greater than the start time");
     }
     const double delta_t =
         config.contains("delta_t")
-            ? ReadNNDoubleAgainstDefault(config.at("delta_t"), "delta_t", user_defined.delta_t)
-            : user_defined.delta_t;
+            ? ReadNNDoubleAgainstDefault(config.at("delta_t"), "delta_t", fallback.delta_t)
+            : fallback.delta_t;
     if (delta_t <= 0 || delta_t > end - start) {
         throw std::invalid_argument("'delta_t' must be <= the duration of the simulation");
     }
