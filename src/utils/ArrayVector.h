@@ -1,7 +1,11 @@
 #pragma once
 #include <array>
 #include <cstddef>
+#include <span>
 #include <vector>
+
+#include "Index.h"
+#include "VectorUtils.h"
 
 /**
  * @brief Array of Growable Vectors
@@ -60,6 +64,26 @@ class ArrayVector {
     void set(std::size_t i, const std::array<T, N> &value) {
         for (std::size_t d = 0; d < N; ++d) {
             values_[d][i] = value[d];
+        }
+    }
+
+    /// @brief Reorders all components according to backward permutation @p perm using @p scratch
+    void Permutate(std::span<const Index> perm, std::vector<T> &scratch) {
+        for (std::size_t i = 0; i < N; ++i) {
+            vector_utils::Permutate(values_[i], perm, scratch);
+        }
+    }
+
+    /// @return Component @p d of element @p i
+    [[nodiscard]] T get(const std::size_t i, const std::size_t d) const { return values_[d][i]; }
+    /// @brief Sets component @p d of element @p i to @p value
+    void set(const std::size_t i, const std::size_t d, const T value) { values_[d][i] = value; }
+    /// @brief swaps vectors with other ArrayVector
+    void swap(ArrayVector &other) noexcept { values_.swap(other.values_); }
+    /// @brief assigns on each component
+    void assign(const std::size_t n, const T &value) {
+        for (auto &component : values_) {
+            component.assign(n, value);
         }
     }
 };
