@@ -233,6 +233,28 @@ ParticleDisc ParseDisc(const Json &disc) {
     }
 }
 
+OutputSettings ReadOutputSettings(const Json &output_node) {
+    OutputSettings out{};
+
+    if (output_node.contains("basename") && !output_node.at("basename").is_null()) {
+        out.basename = output_node.at("basename").get<std::string>();
+    }
+    if (output_node.contains("write_every") && !output_node.at("write_every").is_null()) {
+        out.write_every = static_cast<int>(
+            ReadPositiveCount(output_node.at("write_every"), "output.write_every"));
+    }
+    if (output_node.contains("formats")) {
+        const auto f = output_node.at("formats");
+        if (!f.is_array()) throw std::invalid_argument("output.formats must be an array");
+        std::vector<std::string> formats;
+        for (const auto &fmt : f) {
+            formats.push_back(fmt.get<std::string>());
+        }
+        out.formats = std::move(formats);
+    }
+    return out;
+}
+
 }  // namespace
 
 GeneratorVector JsonReader::InitializeGenerators(const Json &value) {
@@ -275,12 +297,12 @@ SimulationSpec JsonReader::Read(const SimulationSettings fallback) {
 
     const Json config = Json::parse(input_file);
 
-    // initialize generators for each molecule
-    auto generators = InitializeGenerators(config);
-
     if (config.at("version").get<int>() != 1) {
         throw std::invalid_argument("Unsupported JSON config version");
     }
+
+    // initialize generators for each molecule
+    auto generators = InitializeGenerators(config);
 
     // read domain boundary behavior
     const auto behaviors =
@@ -291,7 +313,9 @@ SimulationSpec JsonReader::Read(const SimulationSettings fallback) {
     const Vec3 max_bounds = ReadVec3(config.at("bounds_maximum"), "bounds_maximum");
 
     // read cutoff
-    const double cutoff = ReadPositiveRequiredDouble(config.at("cutoff"), "cutoff");
+    const double cutoff = (config.contains("cutoff"))
+                              ? ReadPositiveRequiredDouble(config.at("cutoff"), "cutoff")
+                              : kF64Inf;
 
     // read simulation run configuration settings
     const double start =
@@ -315,9 +339,12 @@ SimulationSpec JsonReader::Read(const SimulationSettings fallback) {
     const Vec3 gravity =
         config.contains("gravity") ? ReadVec3(config.at("gravity"), "gravity") : Vec3{};
 
+    const auto out =
+        config.contains("output") ? ReadOutputSettings(config.at("output")) : OutputSettings{};
+
     return SimulationSpec{SimulationSettings{start, end, delta_t},
                           DomainSettings{min_bounds, max_bounds, cutoff, behaviors, gravity},
-                          std::move(generators)};
+                          std::move(generators), out};
 }
 
 }  // namespace file_reader
