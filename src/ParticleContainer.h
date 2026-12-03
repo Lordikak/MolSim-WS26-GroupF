@@ -393,7 +393,8 @@ class ParticleContainer {
             if (grid_.Boundaries().For(face) != boundary::Condition::kReflecting) continue;
 
             const auto strips = grid_.GetFaceStrips(face);
-#pragma omp parallel for collapse(2) schedule(dynamic)
+            // parallelism here has dominating barrier overhead.
+            // #pragma omp parallel for collapse(2) schedule(dynamic)
             for (Index o = 0; o < strips.outer_count; ++o) {
                 for (Index i = 0; i < strips.inner_count; ++i) {
                     auto [start, end] = strips.StripRange(o, i);
@@ -444,6 +445,7 @@ class ParticleContainer {
             for (Index y_offset = 0; y_offset < 2; ++y_offset) {
                 const Index y_job_count = (count[1] - 1 - y_offset) / 2;
                 const Index z_job_count = (count[2] - z_offset) / 3;
+                if (y_job_count * z_job_count == 0) continue;
 #pragma omp for schedule(dynamic)
                 for (Index i = 0; i < y_job_count * z_job_count; ++i) {
                     Index y = (i % y_job_count) * 2 + 1 + y_offset;
