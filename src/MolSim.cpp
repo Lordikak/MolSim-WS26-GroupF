@@ -71,6 +71,11 @@ int main(int argc, char *argsv[]) {
         {"info", spdlog::level::info},   {"warn", spdlog::level::warn},
         {"error", spdlog::level::err},   {"off", spdlog::level::off},
     };
+    std::optional<double> cutoff;
+    auto cutoff_opt =
+        app.add_option("--cutoff", cutoff, "Cutoff distance")->check(CLI::PositiveNumber);
+    bool direct_sum = false;
+    app.add_option("--direct-sum", direct_sum, "Direct sum")->excludes(cutoff_opt);
     auto log_lvl = spdlog::level::info;
     app.add_option("--log-level", log_lvl, "Log level")
         ->transform(CLI::CheckedTransformer(log_levels, CLI::ignore_case));
@@ -106,7 +111,6 @@ int main(int argc, char *argsv[]) {
         if (start_time) spec.settings.start_time = *start_time;
         if (end_time) spec.settings.end_time = *end_time;
         if (delta_t) spec.settings.delta_t = *delta_t;
-        if (write_every) spec.output_settings.write_every = write_every;
 
         if (spec.settings.end_time <= spec.settings.start_time) {
             throw std::invalid_argument("end must be greater than the start time");
@@ -161,9 +165,19 @@ int main(int argc, char *argsv[]) {
                                      ? StepCallback{[](const ParticleContainer &, int, double) {}}
                                      : StepCallback{post_iter};
 
+    if (spec.domain) {
+        if (direct_sum) {
+            spec.domain->cutoff = kF64Inf;
+        } else if (cutoff) {
+            spec.domain->cutoff = *cutoff;
+        }
+    }
+
     LennardJones kernel{};
     if (spec.domain) {
         kernel.r_cutoff = spec.domain->cutoff;
+    } else if (cutoff) {
+        kernel.r_cutoff = *cutoff;
     }
     simulation::Simulation sim{std::move(spec), kernel};
 
