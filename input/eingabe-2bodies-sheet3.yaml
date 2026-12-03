@@ -17,7 +17,7 @@ cuboids:
     brownian_dimensionality: 2
 
 bounds_minimum: [0.0, 0.0, -1.0]
-bounds_maximum: [500.0, 500.0, 1.0]
+bounds_maximum: [180.0, 90.0, 1.0]
 cutoff: 3.0
 
 boundary_conditions:
@@ -29,5 +29,9 @@ boundary_conditions:
   max_z: outflow
 
 start: 0.0
-end: 10.0
+end: 20.0
 delta_t: 0.0005
+
+output:
+  basename: "sheet3_2bodies"
+  write_every: 100

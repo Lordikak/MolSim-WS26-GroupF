@@ -1,6 +1,8 @@
 #pragma once
 
 #include <optional>
+#include <string>
+#include <vector>
 
 #include "ParticleGenerator.h"
 #include "utils/Boundary.h"
@@ -32,10 +34,20 @@ struct SimulationSettings {
 };
 
 /**
+ * @brief configuration on how the file will be written
+ */
+struct OutputSettings {
+    std::optional<int> write_every;
+    std::optional<std::string> basename;
+    std::optional<std::vector<std::string>> formats;
+};
+
+/**
  * @brief configuration settings for simulation and domain and generators for particle shapes
  */
 struct SimulationSpec {
     SimulationSettings settings;           ///< Set how the simulator runs
     std::optional<DomainSettings> domain;  ///< Optional bounded domain settings
     GeneratorVector generators;            ///< Initial particle generators
+    OutputSettings output_settings{};      ///< Output writer configuration
 };
