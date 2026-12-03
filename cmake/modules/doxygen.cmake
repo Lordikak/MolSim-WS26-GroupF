@@ -7,6 +7,7 @@ if(ENABLE_DOXYGEN)
         message(STATUS "Doxygen found. Generating documentation")
 
         set(DOXYGEN_USE_MDFILE_AS_MAINPAGE "${PROJECT_SOURCE_DIR}/README.md")
+        set(DOXYGEN_IMAGE_PATH "${PROJECT_SOURCE_DIR}/docs")
         doxygen_add_docs(
             doc_doxygen
             "${PROJECT_SOURCE_DIR}/src"

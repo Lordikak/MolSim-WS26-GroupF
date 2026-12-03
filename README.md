@@ -108,3 +108,17 @@ Example in `input/eingabe-sonne.txt`
 
 ## Results
 results are contained in the folder `output`
+
+## Performance: Direct Sum vs. Linked Cells
+
+Runtime per iteration for a 2D square of Lennard-Jones molecules (`h = 1.1225`, `ε = 5`, `σ = 1`, `r_cutoff = 3.0`, `Δt = 0.0005`, Brownian velocity `0.1`), built with `clang++ -O3 -march=native` (i7-12700K):
+
+| Molecules (Grid) | Direct Sum (1T) | Linked Cells (1T) | Linked Cells (4T) | Speedup (1T) | Speedup (4T) |
+|------------------|----------------:|------------------:|------------------:|-------------:|-------------:|
+| 1,024 (32×32)    |        443.6 µs |           54.2 µs |           35.1 µs |         8.2× |        12.6× |
+| 2,025 (45×45)    |      1,754.0 µs |          107.0 µs |           54.5 µs |        16.4× |        32.2× |
+| 3,969 (63×63)    |      6,708.7 µs |          201.1 µs |           87.3 µs |        33.4× |        76.8× |
+| 8,100 (90×90)    |     28,985.7 µs |          389.8 µs |          139.5 µs |        74.4× |       207.8× |
+
+![Direct Sum vs. Linked-Cell Benchmark](docs/linked_cells_benchmark.png)
+
