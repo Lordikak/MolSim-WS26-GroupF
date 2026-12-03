@@ -359,6 +359,12 @@ class ParticleContainer {
     }  ///< Set type of particle i
     /// @}
 
+    /// @brief Moves current forces to old_f and zeros forces for next step
+    void ResetForces() {
+        old_f_.swap(f_);
+        f_.assign(size(), 0.0);
+    }
+
     /**
      * @brief Applies the external gravity force to every particle.
      *

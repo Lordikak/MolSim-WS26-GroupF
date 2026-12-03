@@ -78,4 +78,12 @@ class ArrayVector {
     [[nodiscard]] T get(const std::size_t i, const std::size_t d) const { return values_[d][i]; }
     /// @brief Sets component @p d of element @p i to @p value
     void set(const std::size_t i, const std::size_t d, const T value) { values_[d][i] = value; }
+    /// @brief swaps vectors with other ArrayVector
+    void swap(ArrayVector &other) noexcept { values_.swap(other.values_); }
+    /// @brief assigns on each component
+    void assign(const std::size_t n, const T &value) {
+        for (auto &component : values_) {
+            component.assign(n, value);
+        }
+    }
 };
