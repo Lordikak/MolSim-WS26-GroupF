@@ -88,13 +88,7 @@ class Simulation {
 template <PairKernel Kernel>
 void Simulation<Kernel>::CalculateF() {
     particles_.Rebuild();
-    const auto n = static_cast<std::int64_t>(particles_.size());
-#pragma omp parallel for schedule(static)
-    for (std::int64_t i = 0; i < n; ++i) {
-        ParticleRef p(particles_, i);
-        p.SetOldF(p.f());
-        p.SetF(Vec3{});
-    }
+    particles_.ResetForces();
 
     particles_.ApplyPairForces(kernel_);
     particles_.ApplyBoundaryForces(kernel_);

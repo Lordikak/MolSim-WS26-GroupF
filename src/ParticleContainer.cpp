@@ -29,8 +29,10 @@ CellGrid::CellGrid(Vec3 min, Vec3 max, const double r_cutoff,
 CellCoords CellGrid::CellOf(const Vec3 &x) const {
     CellCoords c{};
     for (std::size_t d = 0; d < 3; ++d) {
-        const double rel = std::floor((x[d] - domain_min_[d]) * inv_cell_size_[d]) + 1.0;
-        c[d] = static_cast<Index>(std::clamp(rel, 0.0, static_cast<double>(count_[d] - 1)));
+        const double rel = (x[d] - domain_min_[d]) * inv_cell_size_[d];
+        c[d] = rel < 0.0
+                   ? Index{0}
+                   : static_cast<Index>(std::min(rel + 1.0, static_cast<double>(count_[d] - 1)));
     }
     return c;
 }
