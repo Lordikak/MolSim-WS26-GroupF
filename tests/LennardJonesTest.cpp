@@ -10,7 +10,8 @@
 constexpr double kErrorEpsilon = 1e-4;
 
 const double kSixthRootTwo = std::pow(2, 1.0 / 6.0);
-const double kDiagonalSigmaDistance = (kSixthRootTwo / (std::sqrt(2)));
+const double k2DDiagonalSigmaDistance = (kSixthRootTwo / (std::sqrt(2)));
+const double k3DDiagonalSigmaDistance = (kSixthRootTwo / (std::sqrt(3)));
 
 // test struct contains two particleRefs, their expected force, and a set LJ sigma and epsilon
 struct LJTestCase {
@@ -29,10 +30,19 @@ struct ReversalTestCase {
     double sigma = 1.0;
 };
 
+struct CutoffTestCase {
+    Vec3 p_i;
+    Vec3 p_j;
+    double epsilon = 5.0;
+    double sigma = 1.0;
+    double r_cutoff = 3.0;
+};
+
 // printer for readability on output to stdout and log file
 // tc represents either test case struct
 template <typename TestCase>
-    requires std::same_as<TestCase, LJTestCase> || std::same_as<TestCase, ReversalTestCase>
+    requires std::same_as<TestCase, LJTestCase> || std::same_as<TestCase, ReversalTestCase> ||
+             std::same_as<TestCase, CutoffTestCase>
 static void PrintTo(const TestCase &tc, std::ostream *os) {
     *os << "{(" << tc.p_i[0] << "," << tc.p_i[1] << "," << tc.p_i[2] << "), (" << tc.p_j[0] << ","
         << tc.p_j[1] << "," << tc.p_j[2] << ")}";
@@ -49,13 +59,15 @@ struct MockParticle {
 class LennardJonesTest : public ::testing::TestWithParam<LJTestCase> {};
 // alternative fixture for more thorough reversal testing
 class ReversalTest : public ::testing::TestWithParam<ReversalTestCase> {};
+// fixture for new cutoff handling
+class CutoffTest : public ::testing::TestWithParam<CutoffTestCase> {};
 
 /**
  * @brief Test computed Lennard Jones force on a particle
  *
  * @param LennardJonesTest test fixture comparing generated force vector against precomputed values
  */
-TEST_P(LennardJonesTest, Correct2DForce) {
+TEST_P(LennardJonesTest, Correct3DForce) {
     const auto &param = GetParam();
 
     LennardJones lj{.epsilon = param.epsilon, .sigma = param.sigma};
@@ -66,8 +78,7 @@ TEST_P(LennardJonesTest, Correct2DForce) {
 
     EXPECT_NEAR(resulting_force[0], param.expected_force[0], kErrorEpsilon);
     EXPECT_NEAR(resulting_force[1], param.expected_force[1], kErrorEpsilon);
-    // we restrict ourselves to 2 dimensional movement. Any nonzero Z value is erroneous
-    EXPECT_NEAR(resulting_force[2], 0.0, kErrorEpsilon);
+    EXPECT_NEAR(resulting_force[2], param.expected_force[2], kErrorEpsilon);
 }
 
 /**
@@ -88,64 +99,146 @@ TEST_P(ReversalTest, ParticleSwapForceReversal) {
 
     EXPECT_NEAR(resulting_force_a[0], -resulting_force_b[0], kErrorEpsilon);
     EXPECT_NEAR(resulting_force_a[1], -resulting_force_b[1], kErrorEpsilon);
-    // we restrict ourselves to 2 dimensional movement. Any nonzero Z value is erroneous
-    EXPECT_NEAR(resulting_force_a[2], 0.0, kErrorEpsilon);
-    EXPECT_NEAR(resulting_force_b[2], 0.0, kErrorEpsilon);
+    EXPECT_NEAR(resulting_force_a[2], -resulting_force_b[2], kErrorEpsilon);
+}
+
+TEST_P(CutoffTest, CorrectCutoffHandling) {
+    const auto &param = GetParam();
+
+    LennardJones lj{.epsilon = param.epsilon, .sigma = param.sigma, .r_cutoff = param.r_cutoff};
+
+    MockParticle p_i{param.p_i};
+    MockParticle p_j{param.p_j};
+    const Vec3 resulting_force = lj(p_i, p_j);
+
+    EXPECT_NEAR(resulting_force[0], 0.0, kErrorEpsilon);
+    EXPECT_NEAR(resulting_force[1], 0.0, kErrorEpsilon);
+    EXPECT_NEAR(resulting_force[2], 0.0, kErrorEpsilon);
 }
 
 // check repulsion
 INSTANTIATE_TEST_SUITE_P(RepulsionCases, LennardJonesTest,
                          ::testing::Values(
                              LJTestCase{
+                                 // x axis
                                  .p_i = {0.0, 0.0, 0.0},
                                  .p_j = {0.5, 0.0, 0.0},
                                  .expected_force = {-1950720.0, 0.0, 0.0},
                              },
                              LJTestCase{
+                                 // y axis
                                  .p_i = {0.0, 0.0, 0.0},
                                  .p_j = {0.0, 0.5, 0.0},
                                  .expected_force = {0.0, -1950720.0, 0.0},
                              },
                              LJTestCase{
+                                 // z axis
+                                 .p_i = {0.0, 0.0, 0.0},
+                                 .p_j = {0.0, 0.0, 0.5},
+                                 .expected_force = {0.0, 0.0, -1950720.0},
+                             },
+                             LJTestCase{
+                                 // xy diagonal
                                  .p_i = {-0.5, 0.0, 0.0},
                                  .p_j = {0.0, 0.5, 0.0},
                                  .expected_force = {-14400.0, -14400.0, 0.0},
+                             },
+                             LJTestCase{
+                                 // xz diagonal
+                                 .p_i = {-0.5, 0.0, 0.0},
+                                 .p_j = {0.0, 0.0, 0.5},
+                                 .expected_force = {-14400.0, 0.0, -14400.0},
+                             },
+                             LJTestCase{
+                                 // yz diagonal
+                                 .p_i = {0.0, -0.5, 0.0},
+                                 .p_j = {0.0, 0.0, 0.5},
+                                 .expected_force = {0.0, -14400.0, -14400.0},
+                             },
+                             LJTestCase{
+                                 // xyz diagonal
+                                 .p_i = {0.0, 0.0, 0.0},
+                                 .p_j = {0.5, 0.5, 0.5},
+                                 .expected_force = {-709.355281, -709.355281, -709.355281},
                              }));
 
 // check attraction
 INSTANTIATE_TEST_SUITE_P(AttractionCases, LennardJonesTest,
                          ::testing::Values(
                              LJTestCase{
+                                 // x axis
                                  .p_i = {0.0, 0.0, 0.0},
                                  .p_j = {1.5, 0.0, 0.0},
                                  .expected_force = {5.7901, 0.0, 0.0},
                              },
                              LJTestCase{
+                                 // y axis
                                  .p_i = {0.0, 0.0, 0.0},
                                  .p_j = {0.0, 1.5, 0.0},
                                  .expected_force = {0.0, 5.7901, 0.0},
                              },
                              LJTestCase{
+                                 // z axis
+                                 .p_i = {0.0, 0.0, 0.0},
+                                 .p_j = {0.0, 0.0, 1.5},
+                                 .expected_force = {0.0, 0.0, 5.7901},
+                             },
+                             LJTestCase{
+                                 // xy axis
                                  .p_i = {-1.5, 0.0, 0.0},
                                  .p_j = {0.0, 1.5, 0.0},
                                  .expected_force = {0.4293, 0.4293, 0.0},
+                             },
+                             LJTestCase{
+                                 // xz axis
+                                 .p_i = {-1.5, 0.0, 0.0},
+                                 .p_j = {0.0, 0.0, 1.5},
+                                 .expected_force = {0.4293, 0.0, 0.4293},
+                             },
+                             LJTestCase{
+                                 // xyz axis
+                                 .p_i = {-1.0, -0.5, 0.0},
+                                 .p_j = {0.0, 0.5, 1.0},
+                                 .expected_force = {1.37174, 1.37174, 1.37174},
                              }));
 // check zero force
 INSTANTIATE_TEST_SUITE_P(ZeroCases, LennardJonesTest,
                          ::testing::Values(
                              LJTestCase{
+                                 // x axis
                                  .p_i = {0.0, 0.0, 0.0},
                                  .p_j = {kSixthRootTwo, 0.0, 0.0},
                                  .expected_force = {0.0, 0.0, 0.0},
                              },
                              LJTestCase{
+                                 // y axis
                                  .p_i = {0.0, 0.0, 0.0},
                                  .p_j = {0.0, kSixthRootTwo, 0.0},
                                  .expected_force = {0.0, 0.0, 0.0},
                              },
                              LJTestCase{
+                                 // z axis
                                  .p_i = {0.0, 0.0, 0.0},
-                                 .p_j = {kDiagonalSigmaDistance, kDiagonalSigmaDistance, 0.0},
+                                 .p_j = {0.0, 0.0, kSixthRootTwo},
+                                 .expected_force = {0.0, 0.0, 0.0},
+                             },
+                             LJTestCase{
+                                 // xy axis
+                                 .p_i = {0.0, 0.0, 0.0},
+                                 .p_j = {k2DDiagonalSigmaDistance, k2DDiagonalSigmaDistance, 0.0},
+                                 .expected_force = {0.0, 0.0, 0.0},
+                             },
+                             LJTestCase{
+                                 // xz axis
+                                 .p_i = {0.0, 0.0, 0.0},
+                                 .p_j = {k2DDiagonalSigmaDistance, 0.0, k2DDiagonalSigmaDistance},
+                                 .expected_force = {0.0, 0.0, 0.0},
+                             },
+                             LJTestCase{
+                                 // xyz axis
+                                 .p_i = {0.0, 0.0, 0.0},
+                                 .p_j = {k3DDiagonalSigmaDistance, k3DDiagonalSigmaDistance,
+                                         k3DDiagonalSigmaDistance},
                                  .expected_force = {0.0, 0.0, 0.0},
                              }));
 
@@ -171,4 +264,35 @@ INSTANTIATE_TEST_SUITE_P(ReversalCases, ReversalTest,
                              ReversalTestCase{
                                  .p_i = {-10.0, 0.0, 0.0},
                                  .p_j = {0.0, 10.0, 0.0},
+                             },
+                             ReversalTestCase{
+                                 .p_i = {0.0, 0.0, 2.85},
+                                 .p_j = {0.0, 2.35, 0.0},
+                             },
+                             ReversalTestCase{
+                                 .p_i = {0.0, -1.568, 0.0},
+                                 .p_j = {5.0, 0, 2.233},
+                             },
+                             ReversalTestCase{
+                                 .p_i = {-1.0, 0.0, 7.62},
+                                 .p_j = {0.0, 1.0, 5.56},
+                             }));
+
+// test the new cutoff handling
+INSTANTIATE_TEST_SUITE_P(CutoffCases, CutoffTest,
+                         ::testing::Values(
+                             CutoffTestCase{
+                                 // x axis
+                                 .p_i = {0.0, 0.0, 0.0},
+                                 .p_j = {3.01, 0.0, 0.0},
+                             },
+                             CutoffTestCase{
+                                 // xy axis
+                                 .p_i = {-0.5, -2.33, 0.0},
+                                 .p_j = {2.51, 2.0, 100.0},
+                             },
+                             CutoffTestCase{
+                                 // xyz axis
+                                 .p_i = {0.0, 0.0, 0.0},
+                                 .p_j = {3.0, 3.01, 3.00001},
                              }));

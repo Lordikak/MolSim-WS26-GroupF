@@ -48,7 +48,6 @@ struct LennardJones {
      */
     Vec3 operator()(auto p_i, auto p_j) const { return Force(p_i.x(), p_j.x(), r_cutoff); }
 
-    // TODO think about tests
     /**
      * @brief Compute potential energy
      * @return potential energy between two particles
