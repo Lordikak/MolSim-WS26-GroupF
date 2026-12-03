@@ -22,8 +22,8 @@ boundary_conditions:
   max_z: outflow
 
 start: 0.0
-end: 0.0
-delta_t: 0.0005
+end: 10.0
+delta_t: 0.00005
 
 output:
   basename: "sheet3_falling_drop"
