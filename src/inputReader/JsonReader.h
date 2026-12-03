@@ -45,23 +45,28 @@ namespace file_reader {
  *    - `brownian_dimensionality`: dimensional spread of the random brownian velocity. Value either
  * two or three
  *
- *  - 'bounds_minimum' : position of the min min min bound of the domain *REQUIRED
- *  - 'bounds_maximum' : position of the max max max bound of the domain *REQUIRED
- *  - 'cutoff' : value of the cutoff radius of the lennard jones forces *REQUIRED
- *  - 'boundary_conditions' : mapping of six domain faces to their boundary behavior *REQUIRED
- *    - min_x : reflecting || outflow **
- *    - max_x ... **
- *    - min_y **
- *    - max_y **
- *    - min_z **
- *    - max_z **
+ *  - `bounds_minimum` : position of the min min min bound of the domain *REQUIRED
+ *  - `bounds_maximum` : position of the max max max bound of the domain *REQUIRED
+ *  - `cutoff` : value of the cutoff radius of the lennard jones forces
+ *
+ *  - `boundary_conditions` : mapping of six domain faces to their boundary behavior *REQUIRED
+ *    - `min_x` : reflecting || outflow **
+ *    - `max_x` ... **
+ *    - `min_y` **
+ *    - `max_y` **
+ *    - `min_z` **
+ *    - `max_z` **
  *
  *    note : subfields of boundary_condition to be provided in the above order
  *
- *  - start : non-negative double start time of the simulation
- *  - end : positive double end time of the simulation > start
- *  - delta_t : positive double timestep of the simulation < end-start
- *  - gravity : vector of constant acceleration
+ *  - `start` : non-negative double start time of the simulation
+ *  - `end` : positive double end time of the simulation > start
+ *  - `delta_t` : positive double timestep of the simulation < end-start
+ *  - `gravity` : vector of constant acceleration
+ *
+ *  - `output` : configuration for output file format and writing
+ *      - `basename` : base name of the output files
+ *      - `write_every` : write output data every n iterations
  *
  * Example in input/eingabe-2bodies-lennard-jones.json
  */
