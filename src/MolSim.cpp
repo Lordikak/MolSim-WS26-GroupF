@@ -75,7 +75,7 @@ int main(int argc, char *argsv[]) {
     auto cutoff_opt =
         app.add_option("--cutoff", cutoff, "Cutoff distance")->check(CLI::PositiveNumber);
     bool direct_sum = false;
-    app.add_option("--direct-sum", direct_sum, "Direct sum")->excludes(cutoff_opt);
+    app.add_flag("--direct-sum", direct_sum, "Direct sum")->excludes(cutoff_opt);
     auto log_lvl = spdlog::level::info;
     app.add_option("--log-level", log_lvl, "Log level")
         ->transform(CLI::CheckedTransformer(log_levels, CLI::ignore_case));
