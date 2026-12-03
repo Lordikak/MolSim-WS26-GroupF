@@ -239,6 +239,28 @@ ParticleDisc ParseDisc(const YAML::Node &disc) {
     }
 }
 
+OutputSettings ReadOutputSettings(const YAML::Node &output_node) {
+    OutputSettings out{};
+    if (!output_node.IsDefined() || output_node.IsNull()) return out;
+    if (!output_node.IsMap()) throw std::invalid_argument("output must be a map");
+
+    if (const auto n = output_node["basename"]; n.IsDefined() && !n.IsNull()) {
+        out.basename = n.as<std::string>();
+    }
+    if (const auto n = output_node["write_every"]; n.IsDefined() && !n.IsNull()) {
+        out.write_every = static_cast<int>(ReadPositiveCount(n, "output.write_every"));
+    }
+    if (const auto n = output_node["formats"]; n.IsDefined() && !n.IsNull()) {
+        if (!n.IsSequence()) throw std::invalid_argument("output.formats must be a sequence");
+        std::vector<std::string> formats;
+        for (const auto &fmt : n) {
+            formats.push_back(fmt.as<std::string>());
+        }
+        out.formats = std::move(formats);
+    }
+    return out;
+}
+
 }  // namespace
 
 GeneratorVector YamlReader::InitializeGenerators(const YAML::Node &value) {
@@ -310,9 +332,10 @@ SimulationSpec YamlReader::Read(const SimulationSettings fallback) {
     const Vec3 gravity = (config["gravity"] && !config["gravity"].IsNull())
                              ? ReadVec3(config["gravity"], "gravity")
                              : Vec3{};
+    const auto out = ReadOutputSettings(config["output"]);
 
     return SimulationSpec{SimulationSettings{start, end, delta_t},
                           DomainSettings{min_bounds, max_bounds, cutoff, behaviors, gravity},
-                          std::move(generators)};
+                          std::move(generators), out};
 }
 }  // namespace file_reader
