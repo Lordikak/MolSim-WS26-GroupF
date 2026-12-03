@@ -315,7 +315,9 @@ SimulationSpec YamlReader::Read(const SimulationSettings fallback) {
     const Vec3 max_bounds = ReadVec3(config["bounds_maximum"], "bounds_maximum");
 
     // read cutoff
-    const double cutoff = ReadPositiveRequiredDouble(config["cutoff"], "cutoff");
+    const double cutoff = (config["cutoff"] && !config["cutoff"].IsNull())
+                              ? ReadPositiveRequiredDouble(config["cutoff"], "cutoff")
+                              : kF64Inf;
 
     // read simulation run configuration settings
     const double start = ReadNNDoubleAgainstDefault(config["start"], "start", fallback.start_time);

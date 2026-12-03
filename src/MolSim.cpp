@@ -63,8 +63,7 @@ int main(int argc, char *argsv[]) {
         ->default_str("10")
         ->check(CLI::PositiveNumber);
     std::optional<std::string> basename;
-    app.add_option("--basename",basename, "Base filename")
-        ->default_str("MD_Iteration");
+    app.add_option("--basename", basename, "Base filename")->default_str("MD_Iteration");
     std::filesystem::path out_dir;
     app.add_option("-o,--output", out_dir, "Output directory")->default_val("output");
     const std::map<std::string, spdlog::level::level_enum> log_levels{
@@ -136,7 +135,8 @@ int main(int argc, char *argsv[]) {
     }
 
     // Create Writers
-    const std::string out_name = basename.value_or(spec.output_settings.basename.value_or("MD_Iteration"));
+    const std::string out_name =
+        basename.value_or(spec.output_settings.basename.value_or("MD_Iteration"));
 
     for (const std::set unique_formats(output_formats.begin(), output_formats.end());
          const auto format : unique_formats) {
@@ -145,10 +145,11 @@ int main(int argc, char *argsv[]) {
 
     ProgressBar bar{spec.settings.start_time, spec.settings.end_time};
 
-    const int effective_write_every = write_every.value_or(spec.output_settings.write_every.value_or(10));
+    const int effective_write_every =
+        write_every.value_or(spec.output_settings.write_every.value_or(10));
 
-    const auto post_iter = [&writers, effective_write_every, &bar](const ParticleContainer &p,
-                                                         const int iteration, const double time) {
+    const auto post_iter = [&writers, effective_write_every, &bar](
+                               const ParticleContainer &p, const int iteration, const double time) {
         if (iteration % effective_write_every == 0) {
             output_writer::OutputWriter::PlotParticles(p, writers, iteration);
         }
