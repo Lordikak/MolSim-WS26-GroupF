@@ -6,6 +6,7 @@
 #include "ParticleContainer.h"
 #include "SimulationSpec.h"
 #include "spdlog/spdlog.h"
+#include "utils/CompilerHints.h"
 
 namespace simulation {
 
@@ -13,6 +14,7 @@ namespace detail {
 inline void CalculateX(ParticleContainer &particles, const double delta_t) {
     const auto n = static_cast<std::int64_t>(particles.size());
 #pragma omp parallel for schedule(static)
+    INDEPENDENT_OMP_ITERATIONS
     for (std::int64_t i = 0; i < n; ++i) {
         ParticleRef p(particles, i);
         p.SetX(p.x() + delta_t * p.v() + (delta_t * delta_t / (2 * p.m())) * p.f());
@@ -21,6 +23,7 @@ inline void CalculateX(ParticleContainer &particles, const double delta_t) {
 inline void CalculateV(ParticleContainer &particles, const double delta_t) {
     const auto n = static_cast<std::int64_t>(particles.size());
 #pragma omp parallel for schedule(static)
+    INDEPENDENT_OMP_ITERATIONS
     for (std::int64_t i = 0; i < n; ++i) {
         ParticleRef p(particles, i);
         p.SetV(p.v() + delta_t * (p.f() + p.old_f()) / (2 * p.m()));

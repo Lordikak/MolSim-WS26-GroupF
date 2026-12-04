@@ -27,14 +27,13 @@ CellGrid::CellGrid(Vec3 min, Vec3 max, const double r_cutoff,
 }
 
 CellCoords CellGrid::CellOf(const Vec3 &x) const {
-    CellCoords c{};
-    for (std::size_t d = 0; d < 3; ++d) {
+    const auto axis = [&](const std::size_t d) -> Index {
         const double rel = (x[d] - domain_min_[d]) * inv_cell_size_[d];
-        c[d] = rel < 0.0
+        return rel < 0.0
                    ? Index{0}
                    : static_cast<Index>(std::min(rel + 1.0, static_cast<double>(count_[d] - 1)));
-    }
-    return c;
+    };
+    return {axis(0), axis(1), axis(2)};
 }
 CellCoords CellGrid::VecIndex(const Index c) const {
     const Index x = c % count_[0];
@@ -43,10 +42,8 @@ CellCoords CellGrid::VecIndex(const Index c) const {
 }
 bool CellGrid::IsHalo(const Index c) const { return IsHalo(VecIndex(c)); }
 bool CellGrid::IsHalo(const CellCoords &c) const {
-    for (std::size_t d = 0; d < 3; ++d) {
-        if (c[d] == 0 || c[d] == count_[d] - 1) return true;
-    }
-    return false;
+    const auto outside = [&](const std::size_t d) { return c[d] == 0 || c[d] == count_[d] - 1; };
+    return outside(0) || outside(1) || outside(2);
 }
 
 constexpr Index kDropped = std::numeric_limits<Index>::max();
@@ -57,6 +54,7 @@ void ParticleContainer::Rebuild() {
     // For some reason it only vectorizes for signed, f**** stupid compiler
     const auto n = static_cast<std::int64_t>(size());
 #pragma omp parallel for schedule(static) reduction(|| : moved)
+    INDEPENDENT_OMP_ITERATIONS
     for (std::int64_t i = 0; i < n; ++i) {
         const CellCoords index_vec = grid_.CellOf(x(i));
         const Index index = grid_.IsHalo(index_vec) ? kDropped : grid_.LinearIndex(index_vec);

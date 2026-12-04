@@ -11,27 +11,10 @@
 #include <vector>
 
 #include "utils/Boundary.h"
+#include "utils/CompilerHints.h"
 #include "utils/Index.h"
 #include "utils/ParticleData.h"
 #include "utils/Vec3.h"
-
-/**
- * @brief Promises the compiler that iterations in the loop are independent from each other
- *
- * Place it directly before a loop, it allows vectorizing loops the compiler cant prove independent
- * iterations for.
- *
- * Also allows reordering of floating point sums inside the loop when using clang.
- */
-#if defined(__clang__)
-#define INDEPENDENT_ITERATIONS _Pragma("clang loop vectorize(assume_safety)")
-// Maybe "clang loop vectorize(assume_safety) vectorize_predicate(enable) interleave_count(1)" (So
-// it doesnt have the remainder loop)
-#elif defined(__GNUC__)
-#define INDEPENDENT_ITERATIONS _Pragma("GCC ivdep")
-#else
-#define INDEPENDENT_ITERATIONS
-#endif
 
 /**
  * @brief Handle to a Single Particle in the Container
@@ -268,11 +251,12 @@ class ParticleContainer {
 
    private:
     template <PairKernel Kernel>
-    void PairsWithinAndNext(Kernel kernel, Index start, Index end, Index next_end);
+    FORCE_INLINE void PairsWithinAndNext(Kernel kernel, Index start, Index end, Index next_end);
     template <PairKernel Kernel>
-    void PairsBetween(Kernel kernel, Index a_start, Index a_end, Index b_start, Index b_end);
+    FORCE_INLINE void PairsBetween(Kernel kernel, Index a_start, Index a_end, Index b_start,
+                                   Index b_end);
     template <PairKernel Kernel>
-    void PairsOfCell(Kernel kernel, CellCoords c);
+    FORCE_INLINE void PairsOfCell(Kernel kernel, CellCoords c);
 
     template <PairKernel Kernel>
     void GhostParticleBoundaryForce(Kernel kernel, Index a_start, Index a_end, boundary::Face face);
@@ -523,8 +507,8 @@ void ParticleContainer::GhostParticleBoundaryForce(Kernel kernel, const Index a_
 }
 
 template <PairKernel Kernel>
-void ParticleContainer::PairsWithinAndNext(const Kernel kernel, const Index start, const Index end,
-                                           const Index next_end) {
+FORCE_INLINE void ParticleContainer::PairsWithinAndNext(const Kernel kernel, const Index start,
+                                                        const Index end, const Index next_end) {
     for (Index i = start; i < end; ++i) {
         const ParticleRef<const ParticleContainer> p_i(*this, i);
         Vec3 f_i{};
@@ -543,8 +527,9 @@ void ParticleContainer::PairsWithinAndNext(const Kernel kernel, const Index star
 }
 
 template <PairKernel Kernel>
-void ParticleContainer::PairsBetween(const Kernel kernel, const Index a_start, const Index a_end,
-                                     const Index b_start, const Index b_end) {
+FORCE_INLINE void ParticleContainer::PairsBetween(const Kernel kernel, const Index a_start,
+                                                  const Index a_end, const Index b_start,
+                                                  const Index b_end) {
     assert(a_end <= b_start || b_end <= a_start);
     if (b_start == b_end) return;
     for (Index i = a_start; i < a_end; ++i) {
@@ -562,7 +547,7 @@ void ParticleContainer::PairsBetween(const Kernel kernel, const Index a_start, c
     }
 }
 template <PairKernel Kernel>
-void ParticleContainer::PairsOfCell(const Kernel kernel, const CellCoords c) {
+FORCE_INLINE void ParticleContainer::PairsOfCell(const Kernel kernel, const CellCoords c) {
     PairsWithinAndNext(kernel, start(c), end(c), end(c + CellCoords{1, 0, 0}));
 
     for (auto row : {CellOffset{-1, 1, -1}, CellOffset{-1, 0, 1}, CellOffset{-1, 1, 1},
@@ -570,5 +555,3 @@ void ParticleContainer::PairsOfCell(const Kernel kernel, const CellCoords c) {
         PairsBetween(kernel, start(c), end(c), start(c + row), end(c + row + CellOffset{2, 0, 0}));
     }
 }
-
-#undef INDEPENDENT_ITERATIONS
