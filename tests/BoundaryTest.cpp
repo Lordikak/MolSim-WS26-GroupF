@@ -28,7 +28,7 @@ TEST_P(BoundaryFaceTest, ReflectingWallReverseNormalVelocity) {
     Vec3 v{0.0, 0.0, 0.0};
     v[axis] = face.IsMax() ? 5.0 : -5.0;
     v[tan] = 1.0;
-    particles.add(x, v, 1.0);
+    particles.add(x, v, {1.0});
 
     constexpr SimulationSettings kSimulationSettings = {0.0, 0.4, 0.0005};
     simulation::Simulation sim{std::move(particles), kSimulationSettings,
@@ -58,7 +58,7 @@ TEST_P(BoundaryFaceTest, OutflowDropsParticle) {
     x[axis] = face.IsMax() ? 9.0 : 1.0;
     Vec3 v{0.0, 0.0, 0.0};
     v[axis] = face.IsMax() ? 5.0 : -5.0;
-    particles.add(x, v, 1.0);
+    particles.add(x, v, {1.0});
 
     simulation::Simulation sim{
         std::move(particles), {0.0, 0.3, 0.001}, LennardJones{.r_cutoff = kCutoff}};
@@ -92,7 +92,7 @@ TEST_P(BoundaryCornerTest, ReflectingCornerReverseNormalVelocity) {
     }
 
     ParticleContainer particles{CellGrid{kDomainMin, kDomainMax, kCutoff, bc}};
-    particles.add(x, v, 1.0);
+    particles.add(x, v, {1.0});
 
     constexpr SimulationSettings kSimulationSettings = {0.0, 0.4, 0.0005};
     simulation::Simulation sim{std::move(particles), kSimulationSettings,

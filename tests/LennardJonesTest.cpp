@@ -5,6 +5,7 @@
 
 #include "../src/LennardJones.h"
 #include "../src/utils/Vec3.h"
+#include "utils/ParticleData.h"
 
 // test lennard jones force calculations at multiple distances
 constexpr double kErrorEpsilon = 1e-4;
@@ -51,8 +52,12 @@ static void PrintTo(const TestCase &tc, std::ostream *os) {
 // Mock Particle to avoid accessing a particle container
 struct MockParticle {
     Vec3 position;
+    double sigma = kDefaultSigma;
+    double epsilon = kDefaultEpsilon;
 
     const Vec3 &x() const { return position; }
+    double half_sigma() const { return sigma / 2; }
+    double sqrt_24_epsilon() const { return sqrt(24 * epsilon); }
 };
 
 // fixture for testing against expected force
@@ -70,10 +75,10 @@ class CutoffTest : public ::testing::TestWithParam<CutoffTestCase> {};
 TEST_P(LennardJonesTest, Correct3DForce) {
     const auto &param = GetParam();
 
-    LennardJones lj{.epsilon = param.epsilon, .sigma = param.sigma};
+    LennardJones lj{};
 
-    MockParticle p_i{param.p_i};
-    MockParticle p_j{param.p_j};
+    MockParticle p_i{param.p_i, param.sigma, param.epsilon};
+    MockParticle p_j{param.p_j, param.sigma, param.epsilon};
     const Vec3 resulting_force = lj(p_i, p_j);
 
     EXPECT_NEAR(resulting_force[0], param.expected_force[0], kErrorEpsilon);
@@ -90,10 +95,10 @@ TEST_P(LennardJonesTest, Correct3DForce) {
 TEST_P(ReversalTest, ParticleSwapForceReversal) {
     const auto &param = GetParam();
 
-    LennardJones lj{.epsilon = param.epsilon, .sigma = param.sigma};
+    LennardJones lj{};
 
-    MockParticle p_i{param.p_i};
-    MockParticle p_j{param.p_j};
+    MockParticle p_i{param.p_i, param.sigma, param.epsilon};
+    MockParticle p_j{param.p_j, param.sigma, param.epsilon};
     const Vec3 resulting_force_a = lj(p_i, p_j);
     const Vec3 resulting_force_b = lj(p_j, p_i);
 
@@ -105,10 +110,10 @@ TEST_P(ReversalTest, ParticleSwapForceReversal) {
 TEST_P(CutoffTest, CorrectCutoffHandling) {
     const auto &param = GetParam();
 
-    LennardJones lj{.epsilon = param.epsilon, .sigma = param.sigma, .r_cutoff = param.r_cutoff};
+    LennardJones lj{.r_cutoff = param.r_cutoff};
 
-    MockParticle p_i{param.p_i};
-    MockParticle p_j{param.p_j};
+    MockParticle p_i{param.p_i, param.sigma, param.epsilon};
+    MockParticle p_j{param.p_j, param.sigma, param.epsilon};
     const Vec3 resulting_force = lj(p_i, p_j);
 
     EXPECT_NEAR(resulting_force[0], 0.0, kErrorEpsilon);

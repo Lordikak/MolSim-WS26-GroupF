@@ -28,8 +28,8 @@ TEST(SimulationTest, EnergyConserved) {
     Vec3 v_one{0.0, 0.0, 0.0}, v_two{0.0, -.5, 0.0};
     double m_one = 1, m_two = 1;
 
-    particles.add(x_one, v_one, m_one);
-    particles.add(x_two, v_two, m_two);
+    particles.add(x_one, v_one, {m_one});
+    particles.add(x_two, v_two, {m_two});
 
     LennardJones lj{};
     const double original_energy = particles.CalculateEnergy(lj);
@@ -64,11 +64,11 @@ TEST(SimulationTest, MomentumConserved) {
         v_four{0.5, 0.5, 0.0}, v_five{0.25, 0.25, 0.0};
     double m_one = 1, m_two = 1, m_three = 3, m_four = 0.5, m_five = 2.0;
 
-    particles.add(x_one, v_one, m_one);
-    particles.add(x_two, v_two, m_two);
-    particles.add(x_three, v_three, m_three);
-    particles.add(x_four, v_four, m_four);
-    particles.add(x_five, v_five, m_five);
+    particles.add(x_one, v_one, {m_one});
+    particles.add(x_two, v_two, {m_two});
+    particles.add(x_three, v_three, {m_three});
+    particles.add(x_four, v_four, {m_four});
+    particles.add(x_five, v_five, {m_five});
 
     Vec3 original_momentum = {0.0, 0.0, 0.0};
 
@@ -112,8 +112,8 @@ TEST(SimulationTest, LinkedCellsMatchesSingleCell) {
     constexpr double kCutoff = 3.0;
     constexpr SimulationSettings kSettings{0.0, .4, .0005};
 
-    const ParticleCuboid c1{{8.0, 8.0, 5.0}, {4, 4, 2}, 1.1225, 1.0, {0.0, 0.0, 0.0}, 0.0};
-    const ParticleCuboid c2{{14.0, 8.0, 5.0}, {4, 4, 2}, 1.1225, 1.0, {-5.0, 0.0, 0.0}, 0.0};
+    const ParticleCuboid c1{{8.0, 8.0, 5.0}, {4, 4, 2}, 1.1225, {1.0}, {0.0, 0.0, 0.0}, 0.0};
+    const ParticleCuboid c2{{14.0, 8.0, 5.0}, {4, 4, 2}, 1.1225, {1.0}, {-5.0, 0.0, 0.0}, 0.0};
 
     constexpr Vec3 kDomainMin = {0.0, 0.0, 0.0};
     constexpr Vec3 kDomainMax = {30.0, 30.0, 15.0};
