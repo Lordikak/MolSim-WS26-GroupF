@@ -55,7 +55,7 @@ SimulationSpec TxtReader::Read(const SimulationSettings fallback) {
             }
             datastream >> m;
 
-            generators.emplace_back(ParticleSingleton{ParticleData{x, v, m}});
+            generators.emplace_back(ParticleSingleton{ParticleData{x, v, {m}}});
 
             getline(input_file, tmp_string);
             SPDLOG_TRACE("Read line: {}", tmp_string);
