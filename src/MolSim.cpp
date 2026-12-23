@@ -194,9 +194,9 @@ int main(int argc, char *argsv[]) {
                                               {60.0, 0.1 / 3.0, 0, 12345, std::nullopt},
                                               {70.0, 0.2 / 3.0, 0, std::nullopt, std::nullopt}};
     spec.temperature_settings = temp_specs;
-    //TODO dummy setup end
+    // TODO dummy setup end
     
-    spec.calculateTemperatureTargetVariables();
+    spec.CalculateTemperatureTargetVariables();
     simulation::Simulation sim{std::move(spec), kernel};
 
     const auto start = std::chrono::steady_clock::now();

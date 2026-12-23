@@ -185,7 +185,7 @@ ParticleCuboid ParseCuboid(const YAML::Node &cuboid) {
     const double spacing = ReadPositiveRequiredDouble(cuboid["spacing"], "spacing");
     const double mass = ReadPositiveRequiredDouble(cuboid["mass"], "mass");
     //TODO update to calculate it by initial temperature or brownian_velocity, depending on what exists
-    // const double brownian_velocity = std::sqrt(initial_temperature / mass);
+    // should look like: const double brownian_velocity = std::sqrt(initial_temperature / mass);
     const double brownian_velocity =
         ReadNNRequiredDouble(cuboid["brownian_velocity"], "brownian_velocity");
 

@@ -88,7 +88,7 @@ struct SimulationSpec {
 
     // precomputes, from which iteration a new target temperature is persued and
     // detla_temperature_per_update
-    void calculateTemperatureTargetVariables() {
+    void CalculateTemperatureTargetVariables() {
         if (!temperature_settings || !temperature_settings->target_temperatures) {
             return;
         }

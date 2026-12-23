@@ -45,8 +45,8 @@ inline double ComputeTemperature(ParticleContainer &particles) {
         total_kinetic_energy += 0.5 * p.m() * ArrayUtils::L2NormSquared(p.v());
     }
 
-    constexpr int dimensions = 3;
-    return 2.0 * total_kinetic_energy / (dimensions * static_cast<double>(n));  // k_B = 1
+    constexpr int kDimensions = 3;
+    return 2.0 * total_kinetic_energy / (kDimensions * static_cast<double>(n));  // k_B = 1
 }
 
 inline void RescaleVeloceties(ParticleContainer &particles, const double scaling_factor) {
