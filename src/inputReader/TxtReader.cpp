@@ -61,7 +61,7 @@ SimulationSpec TxtReader::Read(const SimulationSettings fallback) {
             SPDLOG_TRACE("Read line: {}", tmp_string);
         }
 
-        return SimulationSpec{fallback, std::nullopt, std::move(generators)};
+        return SimulationSpec{fallback, std::nullopt, std::move(generators), {}, std::nullopt};
     } else {
         throw std::runtime_error(fmt::format("Error: could not open file {}", file_path_));
     }

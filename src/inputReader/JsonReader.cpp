@@ -344,7 +344,7 @@ SimulationSpec JsonReader::Read(const SimulationSettings fallback) {
 
     return SimulationSpec{SimulationSettings{start, end, delta_t},
                           DomainSettings{min_bounds, max_bounds, cutoff, behaviors, gravity},
-                          std::move(generators), out};
+                          std::move(generators), out, std::nullopt};
 }
 
 }  // namespace file_reader
