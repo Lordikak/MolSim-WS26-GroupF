@@ -13,7 +13,6 @@
 namespace {
 
 constexpr int kParticleCount = 10;
-constexpr int kDimensions = 3;
 constexpr int kUpdateEvery = 5;
 constexpr int kSimulationIterations = 20;
 constexpr double kDeltaT = 10;
