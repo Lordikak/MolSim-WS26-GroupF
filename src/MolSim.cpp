@@ -189,12 +189,13 @@ int main(int argc, char *argsv[]) {
     // TODO impliment inital temp
     temp_specs.initial_temperature = 50;
 
+    // example implemtation
     temp_specs.target_temperatures =
         std::vector<TemperatureTargetSetting>{{100.0, 0, 0, std::nullopt, 10},
                                               {60.0, 0.1 / 3.0, 0, 12345, std::nullopt},
                                               {70.0, 0.2 / 3.0, 0, std::nullopt, std::nullopt}};
     spec.temperature_settings = temp_specs;
-    // TODO dummy setup end
+    // TODO dummy setup ends here
     
     spec.CalculateTemperatureTargetVariables();
     simulation::Simulation sim{std::move(spec), kernel};

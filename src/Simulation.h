@@ -44,7 +44,7 @@ inline double ComputeTemperature(ParticleContainer &particles) {
         ParticleRef p(particles, i);
         total_kinetic_energy += 0.5 * p.m() * ArrayUtils::L2NormSquared(p.v());
     }
-
+    // TODO implenet correct dimension handling
     constexpr int kDimensions = 3;
     return 2.0 * total_kinetic_energy / (kDimensions * static_cast<double>(n));  // k_B = 1
 }
@@ -66,8 +66,6 @@ inline void HandleTemperature(ParticleContainer &particles, int iteration,
         return;
     }
 
-    std::cout << '\n' << ComputeTemperature(particles) << " (" << iteration << ")" << '\n';
-
     const TemperatureTargetSetting *current_target = nullptr;
 
     for (const auto &candidate : *temperature_settings->target_temperatures) {
@@ -80,16 +78,6 @@ inline void HandleTemperature(ParticleContainer &particles, int iteration,
     if (current_target == nullptr) {
         return;
     }
-
-    std::cout << current_target->target_temperature << ": t=" << current_target->iteration << ", ";
-
-    if (current_target->detla_temperature_per_update) {
-        std::cout << *current_target->detla_temperature_per_update;
-    } else {
-        std::cout << "unlimited";
-    }
-
-    std::cout << '\n';
 
     const double current_temperature = ComputeTemperature(particles);
     const double target_temperature = current_target->target_temperature;
@@ -115,7 +103,6 @@ inline void HandleTemperature(ParticleContainer &particles, int iteration,
     const double scaling_factor = std::sqrt(new_temp / current_temperature);
 
     RescaleVeloceties(particles, scaling_factor);
-    std::cout << "factor: " << scaling_factor << ", " << ComputeTemperature(particles) << '\n';
 }
 }  // namespace thermostats
 
@@ -161,6 +148,16 @@ class Simulation {
           settings_(settings),
           temperature_settings_(std::nullopt),
           kernel_(std::move(kernel)) {}
+
+    /// @brief Constructs a simulation directly from an initialized container @p pc, @p settings,
+    /// @p temperature_settings and @p kernel
+    explicit Simulation(ParticleContainer pc, const SimulationSettings &settings,
+                        const TemperatureSettings &temperature_settings, Kernel kernel = {})
+        : particles_{std::move(pc)},
+          settings_(settings),
+          temperature_settings_(temperature_settings),
+          kernel_(std::move(kernel)) {}
+
     /**
      * @brief Calculates each iteration of a simulation run
      *

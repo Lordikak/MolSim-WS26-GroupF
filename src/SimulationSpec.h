@@ -68,7 +68,8 @@ struct TemperatureTargetSetting {
 
 /**
  * @brief configuration on how often temperatures are updated, initial temperature and list of
- * target temperatures (selects the)
+ * target temperatures (the persuited target temperature is the one with the smallest @p iteration
+ * bigger the the current iteration loop index)
  */
 struct TemperatureSettings {
     std::optional<int> initial_temperature;
