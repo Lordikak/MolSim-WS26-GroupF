@@ -35,8 +35,8 @@ constexpr double kTolerance =
 ParticleContainer MakeParticlesAtTemperature() {
     ParticleContainer particles;
 
-    constexpr double mass = 1.0;
-    const double component_velocity = std::sqrt(kInitialTemperature / mass);
+    constexpr double kMass = 1.0;
+    const double component_velocity = std::sqrt(kInitialTemperature / kMass);
 
     for (int i = 0; i < kParticleCount; ++i) {
         const Vec3 position{10.0 * i + 50.0, 50, 50};
@@ -46,7 +46,7 @@ ParticleContainer MakeParticlesAtTemperature() {
         const Vec3 velocity{sign * component_velocity, sign * component_velocity,
                             sign * component_velocity};
 
-        particles.add(position, velocity, mass);
+        particles.add(position, velocity, kMass);
     }
 
     return particles;
