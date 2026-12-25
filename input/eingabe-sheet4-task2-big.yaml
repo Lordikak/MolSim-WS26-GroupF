@@ -1,0 +1,48 @@
+version: 1
+cuboids:
+  - origin: [.6, 2, 0.0]
+    particle_counts: [250, 20, 1]
+    spacing: 1.2
+    mass: 1.0
+    epsilon: 1.0
+    sigma: 1.2
+    initial_velocity: [0.0, 0.0, 0.0]
+    brownian_velocity: 0.1
+    brownian_dimensionality: 2
+
+  - origin: [.6, 27, 0.0]
+    particle_counts: [250, 20, 1]
+    spacing: 1.2
+    mass: 2.0
+    epsilon: 1.0
+    sigma: 1.1
+    initial_velocity: [0.0, 0.0, 0.0]
+    brownian_velocity: 0.1
+    brownian_dimensionality: 2
+
+bounds_minimum: [0.0, 0.0, -1.0]
+bounds_maximum: [300.0, 54.0, 1.0]
+cutoff: 3.0
+
+# Periodics dont exist yet
+boundary_conditions:
+  min_x: reflecting
+  max_x: reflecting
+  min_y: reflecting
+  max_y: reflecting
+  min_z: outflow
+  max_z: outflow
+
+start: 0.0
+end: 50.0
+delta_t: 0.0005
+
+gravity: [0,-12.44,0]
+
+# Temperature not yet in
+initial_temperature: 40
+thermostat_iterations: 1000
+
+output:
+  basename: "sheet4_benchmark"
+  write_every: 100

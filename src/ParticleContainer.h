@@ -49,6 +49,8 @@ class ParticleRef {
     Vec3 old_f() const { return container_.get().old_f(index_); }  ///< Force of the previous step
     double m() const { return container_.get().m(index_); }        ///< Mass
     int type() const { return container_.get().type(index_); }     ///< Type of Particle
+    double half_sigma() const { return container_.get().half_sigma(index_); }
+    double sqrt_24_epsilon() const { return container_.get().sqrt_24_epsilon(index_); }
     std::size_t index() const { return index_; }  ///< Index in the Container that stores it
     /// @}
 
@@ -232,12 +234,14 @@ class CellGrid {
  * Iterate over with (`for (auto p : particles)` to get a handle for each particle
  */
 class ParticleContainer {
-    Vec3Vector x_;           ///< positions
-    Vec3Vector v_;           ///< velocities
-    Vec3Vector f_;           ///< forces
-    Vec3Vector old_f_;       ///< old forces
-    std::vector<double> m_;  ///< masses
-    std::vector<int> type_;  ///< types
+    Vec3Vector x_;                         ///< positions
+    Vec3Vector v_;                         ///< velocities
+    Vec3Vector f_;                         ///< forces
+    Vec3Vector old_f_;                     ///< old forces
+    std::vector<double> m_;                ///< masses
+    std::vector<int> type_;                ///< types
+    std::vector<double> half_sigma_;       ///< half sigma
+    std::vector<double> sqrt_24_epsilon_;  ///< 24 * sqrt epsilon
 
     std::vector<Index> cell_start_;
     CellGrid grid_;
@@ -293,17 +297,17 @@ class ParticleContainer {
     /**
      * @brief wrapper method for the standard add. Extended to use the ParticleData struct
      */
-    void add(const ParticleData &pd) { add(pd.position, pd.velocity, pd.mass); }
+    void add(const ParticleData &pd) { add(pd.position, pd.velocity, pd.material, pd.type); }
 
     /**
      * @brief Appends a single particle
      * @param x Position
      * @param v Velocity
-     * @param m Mass
+     * @param material Material
      * @param type Type, use it for whatever you want (e.g. to separate molecules belonging to
      * different bodies, matters, and so on)
      */
-    void add(const Vec3 &x, const Vec3 &v, double m, int type = 0);
+    void add(const Vec3 &x, const Vec3 &v, Material material, int type = 0);
     /// @return Particle count
     [[nodiscard]] std::size_t size() const { return m_.size(); }
     /**
@@ -327,6 +331,18 @@ class ParticleContainer {
     }  ///< Old Force of particle i
     [[nodiscard]] double m(const std::size_t i) const { return m_[i]; }     ///< Mass of particle i
     [[nodiscard]] int type(const std::size_t i) const { return type_[i]; }  ///< Type of particle i
+    [[nodiscard]] double half_sigma(const std::size_t i) const {
+        return half_sigma_[i];
+    }  ///< Half sigma of particle i
+    [[nodiscard]] double sigma(const std::size_t i) const {
+        return half_sigma_[i] * 2;
+    }  ///< Sigma of paritcle i
+    [[nodiscard]] double sqrt_24_epsilon(const std::size_t i) const {
+        return sqrt_24_epsilon_[i];
+    }  ///< sqrt(24 * epsilon) of particle i
+    [[nodiscard]] double epsilon(const std::size_t i) const {
+        return (sqrt_24_epsilon_[i]) * (sqrt_24_epsilon_[i]) / 24.0;
+    }  ///< Epsilon of particle i
     /// @}
 
     /// @name Write access by index
@@ -493,7 +509,7 @@ class ParticleContainer {
 // Applies the kernel force to each particle in the specified range.
 template <PairKernel Kernel>
 void ParticleContainer::GhostParticleBoundaryForce(Kernel kernel, const Index a_start,
-                                                   const Index a_end, boundary::Face face) {
+                                                   const Index a_end, const boundary::Face face) {
     const std::size_t axis = face.Axis();
     const double wall = face.IsMax() ? grid_.DomainMax()[axis] : grid_.DomainMin()[axis];
 
@@ -502,7 +518,11 @@ void ParticleContainer::GhostParticleBoundaryForce(Kernel kernel, const Index a_
         const double axis_coord = x_.get(i, axis);
         const Vec3 pos{axis_coord, 0.0, 0.0};
         const Vec3 ghost{2.0 * wall - axis_coord, 0.0, 0.0};
-        f_.set(i, axis, f_.get(i, axis) + kernel.Force(pos, ghost, kernel.r_equilibrium)[0]);
+        const double sigma = 2.0 * half_sigma(i);
+        const double epsilon24 = sqrt_24_epsilon(i) * sqrt_24_epsilon(i);
+        f_.set(i, axis,
+               f_.get(i, axis) +
+                   kernel.Force(pos, ghost, sigma, epsilon24, kernel.r_equilibrium * sigma)[0]);
     }
 }
 

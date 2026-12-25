@@ -20,7 +20,7 @@ class ParticleCuboid final {
     Vec3 min_;
     std::array<std::size_t, 3> particle_counts_;
     double spacing_;
-    double mass_;
+    Material material_;
     Vec3 initial_velocity_;
     double brownian_velocity_;
     std::size_t brownian_v_dimensionality_{3};  // either two or three
@@ -28,12 +28,12 @@ class ParticleCuboid final {
    public:
     /// @brief Constructs a cuboid generator
     ParticleCuboid(const Vec3 &min, const std::array<std::size_t, 3> &particle_counts,
-                   const double spacing, const double mass, const Vec3 &initial_velocity,
+                   const double spacing, const Material &material, const Vec3 &initial_velocity,
                    const double brownian_velocity, const std::size_t dimensionality = 3)
         : min_(min),
           particle_counts_(particle_counts),
           spacing_(spacing),
-          mass_(mass),
+          material_(material),
           initial_velocity_(initial_velocity),
           brownian_velocity_(brownian_velocity),
           brownian_v_dimensionality_(dimensionality) {}
@@ -52,7 +52,7 @@ class ParticleCuboid final {
 
                     const Vec3 velocity = initial_velocity_ + random_velocity;
 
-                    call_back(ParticleData{position, velocity, mass_});
+                    call_back(ParticleData{position, velocity, material_});
                 }
             }
         }
@@ -72,7 +72,7 @@ class ParticleDisc final {
     std::size_t radius_;
     std::size_t height_;
     double spacing_;
-    double mass_;
+    Material material_;
     Vec3 initial_velocity_;
     double brownian_velocity_;
     std::size_t brownian_v_dimensionality_{3};  // either two or three
@@ -80,13 +80,13 @@ class ParticleDisc final {
    public:
     /// @brief Constructs a cylindrical disc generator
     ParticleDisc(const Vec3 &center, const std::size_t radius, const std::size_t height,
-                 const double spacing, const double mass, const Vec3 &initial_velocity,
+                 const double spacing, const Material &material, const Vec3 &initial_velocity,
                  const double brownian_velocity, const std::size_t dimensionality = 3)
         : center_(center),
           radius_(radius),
           height_(height),
           spacing_(spacing),
-          mass_(mass),
+          material_(material),
           initial_velocity_(initial_velocity),
           brownian_velocity_(brownian_velocity),
           brownian_v_dimensionality_(dimensionality) {}
@@ -113,7 +113,7 @@ class ParticleDisc final {
 
                         const Vec3 velocity = initial_velocity_ + random_velocity;
 
-                        call_back(ParticleData{position, velocity, mass_});
+                        call_back(ParticleData{position, velocity, material_});
                     }
                 }
             }

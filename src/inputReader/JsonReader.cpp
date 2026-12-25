@@ -61,6 +61,14 @@ double ReadPositiveRequiredDouble(const Json &value, const std::string &field_na
     }
 }
 
+std::optional<double> ReadPositiveOptionalDouble(const Json &parent,
+                                                 const std::string &field_name) {
+    if (!parent.contains(field_name) || parent.at(field_name).is_null()) {
+        return std::nullopt;
+    }
+    return ReadPositiveRequiredDouble(parent.at(field_name), field_name);
+}
+
 double ReadNNRequiredDouble(const Json &value, const std::string &field_name) {
     // if the field is present but malformed, complain
     if (!value.is_number()) {
@@ -180,6 +188,8 @@ ParticleCuboid ParseCuboid(const Json &cuboid) {
 
     const double spacing = ReadPositiveRequiredDouble(cuboid.at("spacing"), "spacing");
     const double mass = ReadPositiveRequiredDouble(cuboid.at("mass"), "mass");
+    const double sigma = ReadPositiveOptionalDouble(cuboid, "sigma").value_or(kDefaultSigma);
+    const double epsilon = ReadPositiveOptionalDouble(cuboid, "epsilon").value_or(kDefaultEpsilon);
     const double brownian_velocity =
         ReadNNRequiredDouble(cuboid.at("brownian_velocity"), "brownian_velocity");
 
@@ -193,12 +203,13 @@ ParticleCuboid ParseCuboid(const Json &cuboid) {
         if ((dimensionality != 2) && (dimensionality != 3)) {
             throw std::invalid_argument("'dimensionality' must be 2 or 3");
         }
-        return ParticleCuboid{origin,           {n1, n2, n3},      spacing,       mass,
-                              initial_velocity, brownian_velocity, dimensionality};
+        return ParticleCuboid{
+            origin,           {n1, n2, n3},      spacing,       {mass, sigma, epsilon},
+            initial_velocity, brownian_velocity, dimensionality};
 
     } else {
-        return ParticleCuboid{origin, {n1, n2, n3},     spacing,
-                              mass,   initial_velocity, brownian_velocity};
+        return ParticleCuboid{origin,           {n1, n2, n3},     spacing, {mass, sigma, epsilon},
+                              initial_velocity, brownian_velocity};
     }
 }
 
@@ -211,6 +222,8 @@ ParticleDisc ParseDisc(const Json &disc) {
 
     const double spacing = ReadPositiveRequiredDouble(disc.at("spacing"), "spacing");
     const double mass = ReadPositiveRequiredDouble(disc.at("mass"), "mass");
+    const double sigma = ReadPositiveOptionalDouble(disc, "sigma").value_or(kDefaultSigma);
+    const double epsilon = ReadPositiveOptionalDouble(disc, "epsilon").value_or(kDefaultEpsilon);
     const double brownian_velocity =
         ReadNNRequiredDouble(disc.at("brownian_velocity"), "brownian_velocity");
 
@@ -223,13 +236,19 @@ ParticleDisc ParseDisc(const Json &disc) {
         if ((dimensionality != 2) && (dimensionality != 3)) {
             throw std::invalid_argument("'dimensionality' must be 2 or 3");
         }
-        return ParticleDisc{
-            center,        radius, height, spacing, mass, initial_velocity, brownian_velocity,
-            dimensionality};
+        return ParticleDisc{center,
+                            radius,
+                            height,
+                            spacing,
+                            {mass, sigma, epsilon},
+                            initial_velocity,
+                            brownian_velocity,
+                            dimensionality};
 
     } else {
-        return ParticleDisc{center, radius,           height,           spacing,
-                            mass,   initial_velocity, brownian_velocity};
+        return ParticleDisc{
+            center,           radius,           height, spacing, {mass, sigma, epsilon},
+            initial_velocity, brownian_velocity};
     }
 }
 
@@ -313,9 +332,7 @@ SimulationSpec JsonReader::Read(const SimulationSettings fallback) {
     const Vec3 max_bounds = ReadVec3(config.at("bounds_maximum"), "bounds_maximum");
 
     // read cutoff
-    const double cutoff = (config.contains("cutoff"))
-                              ? ReadPositiveRequiredDouble(config.at("cutoff"), "cutoff")
-                              : kF64Inf;
+    const double cutoff = ReadPositiveOptionalDouble(config, "cutoff").value_or(kF64Inf);
 
     // read simulation run configuration settings
     const double start =

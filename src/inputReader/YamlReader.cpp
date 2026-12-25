@@ -66,6 +66,15 @@ double ReadPositiveRequiredDouble(const YAML::Node &value, const std::string &fi
     }
 }
 
+std::optional<double> ReadPositiveOptionalDouble(const YAML::Node &parent,
+                                                 const std::string &field_name) {
+    const auto node = parent[field_name];
+    if (!node.IsDefined() || node.IsNull()) {
+        return std::nullopt;
+    }
+    return ReadPositiveRequiredDouble(node, field_name);
+}
+
 double ReadNNRequiredDouble(const YAML::Node &value, const std::string &field_name) {
     // if the field is present but malformed, complain
     if (!value.IsScalar()) {
@@ -184,6 +193,8 @@ ParticleCuboid ParseCuboid(const YAML::Node &cuboid) {
 
     const double spacing = ReadPositiveRequiredDouble(cuboid["spacing"], "spacing");
     const double mass = ReadPositiveRequiredDouble(cuboid["mass"], "mass");
+    const double sigma = ReadPositiveOptionalDouble(cuboid, "sigma").value_or(kDefaultSigma);
+    const double epsilon = ReadPositiveOptionalDouble(cuboid, "epsilon").value_or(kDefaultEpsilon);
     const double brownian_velocity =
         ReadNNRequiredDouble(cuboid["brownian_velocity"], "brownian_velocity");
 
@@ -198,12 +209,13 @@ ParticleCuboid ParseCuboid(const YAML::Node &cuboid) {
             throw std::invalid_argument("brownian_dimensionality must be 2 or 3");
         }
 
-        return ParticleCuboid{origin,           {n1, n2, n3},      spacing,       mass,
-                              initial_velocity, brownian_velocity, dimensionality};
+        return ParticleCuboid{
+            origin,           {n1, n2, n3},      spacing,       {mass, sigma, epsilon},
+            initial_velocity, brownian_velocity, dimensionality};
 
     } else {
-        return ParticleCuboid{origin, {n1, n2, n3},     spacing,
-                              mass,   initial_velocity, brownian_velocity};
+        return ParticleCuboid{origin,           {n1, n2, n3},     spacing, {mass, sigma, epsilon},
+                              initial_velocity, brownian_velocity};
     }
 }
 
@@ -215,6 +227,8 @@ ParticleDisc ParseDisc(const YAML::Node &disc) {
 
     const double spacing = ReadPositiveRequiredDouble(disc["spacing"], "spacing");
     const double mass = ReadPositiveRequiredDouble(disc["mass"], "mass");
+    const double sigma = ReadPositiveOptionalDouble(disc, "sigma").value_or(kDefaultSigma);
+    const double epsilon = ReadPositiveOptionalDouble(disc, "epsilon").value_or(kDefaultEpsilon);
 
     const Vec3 initial_velocity = ReadVec3(disc["initial_velocity"], "initial_velocity");
     const double brownian_velocity =
@@ -229,13 +243,19 @@ ParticleDisc ParseDisc(const YAML::Node &disc) {
             throw std::invalid_argument("brownian_dimensionality must be 2 or 3");
         }
 
-        return ParticleDisc{
-            center,        radius, height, spacing, mass, initial_velocity, brownian_velocity,
-            dimensionality};
+        return ParticleDisc{center,
+                            radius,
+                            height,
+                            spacing,
+                            {mass, sigma, epsilon},
+                            initial_velocity,
+                            brownian_velocity,
+                            dimensionality};
 
     } else {
-        return ParticleDisc{center, radius,           height,           spacing,
-                            mass,   initial_velocity, brownian_velocity};
+        return ParticleDisc{
+            center,           radius,           height, spacing, {mass, sigma, epsilon},
+            initial_velocity, brownian_velocity};
     }
 }
 
@@ -315,9 +335,7 @@ SimulationSpec YamlReader::Read(const SimulationSettings fallback) {
     const Vec3 max_bounds = ReadVec3(config["bounds_maximum"], "bounds_maximum");
 
     // read cutoff
-    const double cutoff = (config["cutoff"] && !config["cutoff"].IsNull())
-                              ? ReadPositiveRequiredDouble(config["cutoff"], "cutoff")
-                              : kF64Inf;
+    const double cutoff = ReadPositiveOptionalDouble(config, "cutoff").value_or(kF64Inf);
 
     // read simulation run configuration settings
     const double start = ReadNNDoubleAgainstDefault(config["start"], "start", fallback.start_time);
