@@ -101,6 +101,8 @@ void ParticleContainer::Rebuild() {
     f_.Permutate(perm_, scratch_double_);
     vector_utils::Permutate(m_, perm_, scratch_double_);
     vector_utils::Permutate(type_, perm_, scratch_int_);
+    vector_utils::Permutate(half_sigma_, perm_, scratch_double_);
+    vector_utils::Permutate(sqrt_24_epsilon_, perm_, scratch_double_);
 
     keys_.resize(prefix_sum);
     for (Index c = 0; c < grid_.CellCount(); ++c) {
@@ -108,13 +110,15 @@ void ParticleContainer::Rebuild() {
     }
 }
 
-void ParticleContainer::add(const Vec3 &x, const Vec3 &v, const double m, const int type) {
+void ParticleContainer::add(const Vec3 &x, const Vec3 &v, const Material material, const int type) {
     x_.push_back(x);
     v_.push_back(v);
     f_.push_back(Vec3{});
     old_f_.push_back(Vec3{});
-    m_.push_back(m);
+    m_.push_back(material.mass);
     type_.push_back(type);
+    half_sigma_.push_back(material.sigma / 2.0);
+    sqrt_24_epsilon_.push_back(std::sqrt(24.0 * material.epsilon));
 }
 
 void ParticleContainer::reserve(const std::size_t n) {
@@ -124,4 +128,6 @@ void ParticleContainer::reserve(const std::size_t n) {
     old_f_.reserve(n);
     m_.reserve(n);
     type_.reserve(n);
+    half_sigma_.reserve(n);
+    sqrt_24_epsilon_.reserve(n);
 }
