@@ -90,10 +90,6 @@ void RunTemperatureTest(double target_temperature) {
 
     const auto post_iter = [&](const ParticleContainer &pc, const int iteration,
                                const double /*time*/) {
-        std::cout << iteration << ": "
-                  << simulation::thermostats::ComputeTemperature(
-                         const_cast<ParticleContainer &>(pc))
-                  << "\n";
         if (iteration == 0 || iteration % kUpdateEvery != 0) {
             return;
         }
@@ -101,8 +97,7 @@ void RunTemperatureTest(double target_temperature) {
         // The thermostat has applied one update at each multiple of 5.
         ++update_count;
 
-        const double actual_temperature =
-            simulation::thermostats::ComputeTemperature(const_cast<ParticleContainer &>(pc));
+        const double actual_temperature = simulation::thermostats::ComputeTemperature(pc);
 
         const double max_change = kTemperatureStep * static_cast<double>(update_count);
         const double signed_change =

@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 #include <optional>
+#include <stdexcept>
 #include <string>
 #include <vector>
 
@@ -49,12 +50,12 @@ struct OutputSettings {
  * @param target_temperature the temperature the particle ensamble approaches
  * @param time the time, from which onward this specific setting will be persued
  * @param iteration Precomputed iteration number, calculated when
- * \ref SimulationSpec::calculateTemperatureTargetIterations() is called,
+ * CalculateTemperatureTargetIterations() is called,
  * as `round(target.time / delta_t)`.
  * @param delta_temperature_per_second temperatrue change per second in the system. If this variable
- * is set, \ref detla_temperature_per_update will be set accordingly when
- * \ref SimulationSpec::calculateTemperatureTargetIterations() is called
- * @param detla_temperature_per_update the maximum amout the temperatures chages at each update (The
+ * is set, delta_temperature_per_update will be set accordingly when
+ * CalculateTemperatureTargetIterations() is called
+ * @param delta_temperature_per_update the maximum amout the temperatures chages at each update (The
  * update frequency is specified by \ref TemperatureSettings::set_temperature_every.)
  * If it is not set, it is considered infinite.
  */
@@ -63,34 +64,35 @@ struct TemperatureTargetSetting {
     double time;
     int iteration = 0;
     std::optional<double> delta_temperature_per_second = std::nullopt;
-    std::optional<double> detla_temperature_per_update = std::nullopt;
+    std::optional<double> delta_temperature_per_update = std::nullopt;
 };
 
 /**
  * @brief configuration on how often temperatures are updated, initial temperature and list of
- * target temperatures (the persuited target temperature is the one with the smallest @p iteration
- * bigger the the current iteration loop index)
+ * target temperatures (the persuited target temperature is the one with the largest @p iteration
+ * smaller than the current iteration loop number)
  */
 struct TemperatureSettings {
-    std::optional<int> initial_temperature;
+    std::optional<double> initial_temperature;
     int set_temperature_every;
-    std::optional<std::vector<TemperatureTargetSetting>> target_temperatures;
+    std::vector<TemperatureTargetSetting> target_temperatures;
 };
 
 /**
  * @brief configuration settings for simulation and domain and generators for particle shapes
  */
 struct SimulationSpec {
-    SimulationSettings settings;                              ///< Set how the simulator runs
-    std::optional<DomainSettings> domain;                     ///< Optional bounded domain settings
-    GeneratorVector generators;                               ///< Initial particle generators
-    OutputSettings output_settings{};                         ///< Output writer configuration
-    std::optional<TemperatureSettings> temperature_settings;  ///< Optional temperature settings
+    SimulationSettings settings;           ///< Set how the simulator runs
+    std::optional<DomainSettings> domain;  ///< Optional bounded domain settings
+    GeneratorVector generators;            ///< Initial particle generators
+    OutputSettings output_settings{};      ///< Output writer configuration
+    std::optional<TemperatureSettings> temperature_settings =
+        std::nullopt;  ///< Optional temperature settings
 
     // precomputes, from which iteration a new target temperature is persued and
-    // detla_temperature_per_update
+    // delta_temperature_per_update
     void CalculateTemperatureTargetVariables() {
-        if (!temperature_settings || !temperature_settings->target_temperatures) {
+        if (!temperature_settings || temperature_settings->target_temperatures.empty()) {
             return;
         }
 
@@ -98,13 +100,14 @@ struct SimulationSpec {
 
         const int update_every = temperature_settings->set_temperature_every;
 
-        auto &targets = *temperature_settings->target_temperatures;
+        auto &targets = temperature_settings->target_temperatures;
 
         for (auto &target : targets) {
-            target.iteration = static_cast<int>(std::round(target.time / delta_t));
+            target.iteration =
+                static_cast<int>(std::llround((target.time - settings.start_time) / delta_t));
 
             if (target.delta_temperature_per_second) {
-                target.detla_temperature_per_update =
+                target.delta_temperature_per_update =
                     *target.delta_temperature_per_second * delta_t * update_every;
             }
         }

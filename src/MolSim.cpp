@@ -197,19 +197,24 @@ int main(int argc, char *argsv[]) {
     spec.temperature_settings = temp_specs;
     // TODO dummy setup ends here
 
-    spec.CalculateTemperatureTargetVariables();
-    simulation::Simulation sim{std::move(spec), kernel};
+    try {
+        simulation::Simulation sim{std::move(spec), kernel};
 
-    const auto start = std::chrono::steady_clock::now();
-    sim.Run(on_step);
-    const auto end = std::chrono::steady_clock::now();
+        const auto start = std::chrono::steady_clock::now();
+        sim.Run(on_step);
+        const auto end = std::chrono::steady_clock::now();
 
-    if (benchmark) {
-        const std::chrono::duration<double, std::milli> elapsed = end - start;
-        const std::chrono::duration<double, std::micro> per_iteration =
-            elapsed / sim.IterationCount();
-        std::cout << std::fixed << std::setprecision(3) << "Runtime: " << elapsed.count() << " ms\n"
-                  << "Per iteration: " << per_iteration.count() << " us\n";
+        if (benchmark) {
+            const std::chrono::duration<double, std::milli> elapsed = end - start;
+            const std::chrono::duration<double, std::micro> per_iteration =
+                elapsed / sim.IterationCount();
+            std::cout << std::fixed << std::setprecision(3) << "Runtime: " << elapsed.count()
+                      << " ms\n"
+                      << "Per iteration: " << per_iteration.count() << " us\n";
+        }
+    } catch (const std::exception &e) {
+        SPDLOG_ERROR("Could not create simulation: ", e.what());
+        return 1;
     }
 
     SPDLOG_INFO("Simulation finished, output written to {}, Terminating ...", out_dir.string());

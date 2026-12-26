@@ -343,6 +343,6 @@ SimulationSpec YamlReader::Read(const SimulationSettings fallback) {
     // TODO implement TemperatureSettings reading + update generators to work with initail temp
     return SimulationSpec{SimulationSettings{start, end, delta_t},
                           DomainSettings{min_bounds, max_bounds, cutoff, behaviors, gravity},
-                          std::move(generators), out, std::nullopt};
+                          std::move(generators), out};
 }
 }  // namespace file_reader
