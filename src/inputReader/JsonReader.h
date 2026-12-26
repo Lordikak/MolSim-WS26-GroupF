@@ -1,12 +1,9 @@
 #pragma once
 
-#include <fstream>
 #include <string>
 
 #include "FileReader.h"
-#include "ParticleContainer.h"
 #include "SimulationSpec.h"
-#include "nlohmann/json.hpp"
 
 namespace file_reader {
 
@@ -72,13 +69,6 @@ namespace file_reader {
  */
 class JsonReader final : public FileReader {
     const std::string file_path_;
-
-    /**
-     * @brief initialize the particle generators based on yaml intialization data
-     * @param value the cuboid or disc to be defined
-     * @return a vector of ParticleCuboids and ParticleDiscs to initialize molecules later
-     */
-    GeneratorVector InitializeGenerators(const nlohmann::json &value);
 
    public:
     /**

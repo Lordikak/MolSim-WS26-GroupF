@@ -1,5 +1,4 @@
 #pragma once
-#include <yaml-cpp/yaml.h>
 
 #include <string>
 
@@ -71,13 +70,6 @@ namespace file_reader {
 
 class YamlReader final : public FileReader {
     const std::string file_path_;
-
-    /**
-     * @brief initialize the particle generators based on yaml intialization data
-     * @param value the cuboid or disc to be defined
-     * @return a vector of ParticleCuboids and ParticleDiscs to initialize molecules later
-     */
-    GeneratorVector InitializeGenerators(const YAML::Node &value);
 
    public:
     /**
