@@ -143,9 +143,7 @@ class Simulation {
     /// and @p kernel
     explicit Simulation(ParticleContainer pc, const SimulationSettings &settings,
                         Kernel kernel = {})
-        : particles_{std::move(pc)},
-          settings_(settings),
-          kernel_(std::move(kernel)) {}
+        : particles_{std::move(pc)}, settings_(settings), kernel_(std::move(kernel)) {}
 
     /// @brief Constructs a simulation direclty from an initialized container @p pc, @p settings,
     /// @p temperature_settings and @p kernel
