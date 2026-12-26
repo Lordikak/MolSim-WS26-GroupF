@@ -6,6 +6,7 @@
 #include "ParticleContainer.h"
 #include "SimulationSpec.h"
 #include "spdlog/spdlog.h"
+#include "utils/ArrayUtils.h"
 #include "utils/CompilerHints.h"
 
 namespace simulation {
@@ -20,6 +21,7 @@ inline void CalculateX(ParticleContainer &particles, const double delta_t) {
         p.SetX(p.x() + delta_t * p.v() + (delta_t * delta_t / (2 * p.m())) * p.f());
     }
 }
+
 inline void CalculateV(ParticleContainer &particles, const double delta_t) {
     const auto n = static_cast<std::int64_t>(particles.size());
 #pragma omp parallel for schedule(static)
@@ -31,6 +33,84 @@ inline void CalculateV(ParticleContainer &particles, const double delta_t) {
 }
 }  // namespace detail
 
+namespace thermostats {
+inline double ComputeTemperature(const ParticleContainer &particles) {
+    double total_kinetic_energy = 0;
+
+    const auto n = static_cast<std::int64_t>(particles.size());
+#pragma omp parallel for schedule(static) reduction(+ : total_kinetic_energy)
+    INDEPENDENT_OMP_ITERATIONS
+    for (std::int64_t i = 0; i < n; ++i) {
+        ParticleRef p(particles, i);
+        total_kinetic_energy += 0.5 * p.m() * ArrayUtils::L2NormSquared(p.v());
+    }
+    // TODO implenet correct dimension handling
+    constexpr int kDimensions = 3;
+    if (n == 0) return 0.0;
+    return 2.0 * total_kinetic_energy / (kDimensions * static_cast<double>(n));  // k_B = 1
+}
+
+inline void RescaleVelocities(ParticleContainer &particles, const double scaling_factor) {
+    const auto n = static_cast<std::int64_t>(particles.size());
+#pragma omp parallel for schedule(static)
+    INDEPENDENT_OMP_ITERATIONS
+    for (std::int64_t i = 0; i < n; ++i) {
+        ParticleRef p(particles, i);
+        p.SetV(scaling_factor * p.v());
+    }
+}
+
+inline void HandleTemperature(ParticleContainer &particles, int iteration,
+                              const std::optional<TemperatureSettings> &temperature_settings) {
+    if (!temperature_settings || iteration % temperature_settings->set_temperature_every != 0 ||
+        temperature_settings->target_temperatures.empty() ||
+        static_cast<std::int64_t>(particles.size()) == 0) {
+        return;
+    }
+
+    const TemperatureTargetSetting *current_target = nullptr;
+
+    for (const auto &candidate : temperature_settings->target_temperatures) {
+        if (candidate.iteration <= iteration &&
+            (current_target == nullptr || candidate.iteration > current_target->iteration)) {
+            current_target = &candidate;
+        }
+    }
+
+    std::cout << iteration << ": " << current_target->iteration << "\n";
+
+    if (current_target == nullptr) {
+        return;
+    }
+
+    const double current_temperature = ComputeTemperature(particles);
+    const double target_temperature = current_target->target_temperature;
+
+    double new_temp;
+
+    if (!current_target->delta_temperature_per_update) {
+        // if delta_temperature_per_update is not set, assume it is infinite.
+        new_temp = target_temperature;
+    } else {
+        const double delta_temperature_per_update = *current_target->delta_temperature_per_update;
+
+        // move toward the target by at most delta_temperature_per_update.
+        if (std::abs(target_temperature - current_temperature) > delta_temperature_per_update) {
+            new_temp =
+                current_temperature + std::copysign(delta_temperature_per_update,
+                                                    target_temperature - current_temperature);
+        } else {
+            new_temp = target_temperature;
+        }
+    }
+
+    if (current_temperature == 0) return;
+    const double scaling_factor = std::sqrt(new_temp / current_temperature);
+
+    RescaleVelocities(particles, scaling_factor);
+}
+}  // namespace thermostats
+
 /**
  * @brief Molecular dynamic simulation
  */
@@ -38,6 +118,7 @@ template <PairKernel Kernel = LennardJones>
 class Simulation {
     ParticleContainer particles_;
     SimulationSettings settings_;
+    std::optional<TemperatureSettings> temperature_settings_;
     Kernel kernel_;
     Vec3 gravity_{};
 
@@ -48,26 +129,31 @@ class Simulation {
      */
     void CalculateF();
 
-   public:
-    /// @brief Constructs a simulation from a parsed @p spec and pair force @p kernel.
-    explicit Simulation(SimulationSpec spec, Kernel kernel = {})
-        : particles_{spec.domain ? ParticleContainer{CellGrid{spec.domain->min, spec.domain->max,
-                                                              spec.domain->cutoff,
-                                                              spec.domain->boundary_conditions}}
-                                 : ParticleContainer{}},
-          settings_(spec.settings),
-          kernel_(std::move(kernel)),
-          gravity_(spec.domain ? spec.domain->gravity : Vec3{}) {
-        auto cb = [&](const ParticleData &particle) { particles_.add(particle); };
-        for (auto &gen : spec.generators) {
-            std::visit([&](const auto &g) { g.ForEach(cb); }, gen);
-        }
+    static SimulationSpec PrepareSpec(SimulationSpec spec) {
+        spec.CalculateTemperatureTargetVariables();
+        return spec;
     }
-    /// @brief Constructs a simulation directly from an initialized container @p pc, @p settings,
+
+   public:
+    /// @brief Constructs a simulation from @p spec and pair force @p kernel.
+    explicit Simulation(SimulationSpec spec, Kernel kernel = {})
+        : Simulation(PrepareSpec(std::move(spec)), std::move(kernel), PreparedTag{}) {}
+
+    /// @brief Constructs a simulation direclty from an initialized container @p pc, @p settings,
     /// and @p kernel
     explicit Simulation(ParticleContainer pc, const SimulationSettings &settings,
                         Kernel kernel = {})
         : particles_{std::move(pc)}, settings_(settings), kernel_(std::move(kernel)) {}
+
+    /// @brief Constructs a simulation direclty from an initialized container @p pc, @p settings,
+    /// @p temperature_settings and @p kernel
+    explicit Simulation(ParticleContainer pc, const SimulationSettings &settings,
+                        const TemperatureSettings &temperature_settings, Kernel kernel = {})
+        : particles_{std::move(pc)},
+          settings_(settings),
+          temperature_settings_(temperature_settings),
+          kernel_(std::move(kernel)) {}
+
     /**
      * @brief Calculates each iteration of a simulation run
      *
@@ -86,6 +172,24 @@ class Simulation {
      * @brief The number of iterations with the current `SimulationSettings`
      */
     int IterationCount() const;
+
+   private:
+    struct PreparedTag {};
+
+    Simulation(SimulationSpec spec, Kernel kernel, PreparedTag)
+        : particles_{spec.domain ? ParticleContainer{CellGrid{spec.domain->min, spec.domain->max,
+                                                              spec.domain->cutoff,
+                                                              spec.domain->boundary_conditions}}
+                                 : ParticleContainer{}},
+          settings_(spec.settings),
+          temperature_settings_(spec.temperature_settings),
+          kernel_(std::move(kernel)),
+          gravity_(spec.domain ? spec.domain->gravity : Vec3{}) {
+        auto cb = [&](const ParticleData &particle) { particles_.add(particle); };
+        for (auto &gen : spec.generators) {
+            std::visit([&](const auto &g) { g.ForEach(cb); }, gen);
+        }
+    }
 };
 
 template <PairKernel Kernel>
@@ -125,6 +229,8 @@ void Simulation<Kernel>::Run(
         CalculateF();
 
         detail::CalculateV(particles_, settings_.delta_t);
+
+        thermostats::HandleTemperature(particles_, iteration, temperature_settings_);
 
         const double cur_time = settings_.start_time + settings_.delta_t * iteration;
         SPDLOG_TRACE("Iteration {} completed; t = {}", iteration, cur_time);

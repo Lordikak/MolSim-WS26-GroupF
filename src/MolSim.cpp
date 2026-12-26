@@ -179,18 +179,42 @@ int main(int argc, char *argsv[]) {
     } else if (cutoff) {
         kernel.r_cutoff = *cutoff;
     }
-    simulation::Simulation sim{std::move(spec), kernel};
 
-    const auto start = std::chrono::steady_clock::now();
-    sim.Run(on_step);
-    const auto end = std::chrono::steady_clock::now();
+    // TODO remove dummy setup + implement into yaml reader
+    // TODO how dimensions are handeled?
 
-    if (benchmark) {
-        const std::chrono::duration<double, std::milli> elapsed = end - start;
-        const std::chrono::duration<double, std::micro> per_iteration =
-            elapsed / sim.IterationCount();
-        std::cout << std::fixed << std::setprecision(3) << "Runtime: " << elapsed.count() << " ms\n"
-                  << "Per iteration: " << per_iteration.count() << " us\n";
+    TemperatureSettings temp_specs;
+    temp_specs.set_temperature_every = 5;
+
+    // TODO impliment inital temp
+    temp_specs.initial_temperature = 50;
+
+    // example implemtation
+    temp_specs.target_temperatures =
+        std::vector<TemperatureTargetSetting>{{100.0, 0, 0, std::nullopt, 10},
+                                              {60.0, 1, 0, 12345, std::nullopt},
+                                              {70.0, 2, 0, std::nullopt, std::nullopt}};
+    spec.temperature_settings = temp_specs;
+    // TODO dummy setup ends here
+
+    try {
+        simulation::Simulation sim{std::move(spec), kernel};
+
+        const auto start = std::chrono::steady_clock::now();
+        sim.Run(on_step);
+        const auto end = std::chrono::steady_clock::now();
+
+        if (benchmark) {
+            const std::chrono::duration<double, std::milli> elapsed = end - start;
+            const std::chrono::duration<double, std::micro> per_iteration =
+                elapsed / sim.IterationCount();
+            std::cout << std::fixed << std::setprecision(3) << "Runtime: " << elapsed.count()
+                      << " ms\n"
+                      << "Per iteration: " << per_iteration.count() << " us\n";
+        }
+    } catch (const std::exception &e) {
+        SPDLOG_ERROR("Could not create simulation: ", e.what());
+        return 1;
     }
 
     SPDLOG_INFO("Simulation finished, output written to {}, Terminating ...", out_dir.string());
