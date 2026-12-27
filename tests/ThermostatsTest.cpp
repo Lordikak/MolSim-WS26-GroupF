@@ -75,16 +75,7 @@ void RunTemperatureTest(double target_temperature) {
     const SimulationSettings settings{0.0, kSimulationIterations * kDeltaT + 1, kDeltaT};
     const LennardJones kernel{};
 
-    // Assumes this constructor accepts TemperatureSettings as its fourth argument.
-    SimulationSpec spec;
-    spec.settings = settings;
-    spec.temperature_settings = temperature_settings;
-    spec.CalculateTemperatureTargetVariables();
-
-    const SimulationSettings settings_arg = spec.settings;
-    const TemperatureSettings temperature_arg = *spec.temperature_settings;
-
-    simulation::Simulation sim{std::move(particles), settings_arg, temperature_arg, kernel};
+    simulation::Simulation sim{std::move(particles), settings, temperature_settings, kernel};
 
     int update_count = 0;
 

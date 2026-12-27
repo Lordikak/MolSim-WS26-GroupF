@@ -50,11 +50,11 @@ struct OutputSettings {
  * @param target_temperature the temperature the particle ensamble approaches
  * @param time the time, from which onward this specific setting will be persued
  * @param iteration Precomputed iteration number, calculated when
- * CalculateTemperatureTargetIterations() is called,
+ * CalculateTemperatureTargetVariables() is called,
  * as `round(target.time / delta_t)`.
  * @param delta_temperature_per_second temperatrue change per second in the system. If this variable
  * is set, delta_temperature_per_update will be set accordingly when
- * CalculateTemperatureTargetIterations() is called
+ * CalculateTemperatureTargetVariables() is called
  * @param delta_temperature_per_update the maximum amout the temperatures chages at each update (The
  * update frequency is specified by \ref TemperatureSettings::set_temperature_every.)
  * If it is not set, it is considered infinite.

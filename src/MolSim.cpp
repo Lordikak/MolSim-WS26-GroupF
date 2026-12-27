@@ -213,7 +213,7 @@ int main(int argc, char *argsv[]) {
                       << "Per iteration: " << per_iteration.count() << " us\n";
         }
     } catch (const std::exception &e) {
-        SPDLOG_ERROR("Could not create simulation: ", e.what());
+        SPDLOG_ERROR("Could not create simulation: {}", e.what());
         return 1;
     }
 
