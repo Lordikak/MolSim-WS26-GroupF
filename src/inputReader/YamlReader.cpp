@@ -184,6 +184,10 @@ ParticleCuboid ParseCuboid(const YAML::Node &cuboid) {
 
     const double spacing = ReadPositiveRequiredDouble(cuboid["spacing"], "spacing");
     const double mass = ReadPositiveRequiredDouble(cuboid["mass"], "mass");
+    // TODO update to calculate it by initial temperature or brownian_velocity, depending on what
+    // exists
+    // should look somthing like this: const double brownian_velocity =
+    // std::sqrt(initial_temperature / mass);
     const double brownian_velocity =
         ReadNNRequiredDouble(cuboid["brownian_velocity"], "brownian_velocity");
 
@@ -336,6 +340,7 @@ SimulationSpec YamlReader::Read(const SimulationSettings fallback) {
                              : Vec3{};
     const auto out = ReadOutputSettings(config["output"]);
 
+    // TODO implement TemperatureSettings reading + update generators to work with initail temp
     return SimulationSpec{SimulationSettings{start, end, delta_t},
                           DomainSettings{min_bounds, max_bounds, cutoff, behaviors, gravity},
                           std::move(generators), out};
